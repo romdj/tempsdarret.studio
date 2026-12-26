@@ -5,18 +5,18 @@ High-performance file management service implementing ADR-026 (Download Progress
 ## Features
 
 ### Core Capabilities
-- **Large File Support**: Handle files from small images to 50GB archives
+- **Large File Support**: Stream originals and build ZIP64 archives for large shoots
 - **Progress-Friendly Downloads**: Content-Length headers for browser progress bars (ADR-026)
 - **Hybrid Storage**: Direct filesystem + on-demand chunking for optimal performance (ADR-027)
 - **Multi-Format Support**: JPEG, PNG, RAW, video files with proper MIME type detection
-- **Archive Generation**: On-demand ZIP archives with configurable compression
+- **Archive Generation**: One worker writes uncompressed ZIPs from a MongoDB queue
 - **Background Processing**: Thumbnail generation and EXIF metadata extraction
 
 ### ADR-026 Implementation
 - ✅ **Always includes Content-Length header** for file downloads
 - ✅ **Supports byte range requests** for resumable downloads  
 - ✅ **Progress bar compatibility** for all major browsers
-- ✅ **Large file optimized** (25MB-50GB) with proper headers
+- ✅ **Resumable ZIP downloads** with ETag and If-Range
 
 ### ADR-027 Implementation  
 - ✅ **Direct filesystem storage** for optimal performance
@@ -111,6 +111,9 @@ Content-Type: application/json
 }
 ```
 
+Poll `GET /files/archives/{archiveId}` until the ZIP is ready. A new ZIP needs
+free space for the originals plus 5%. Expiry starts at completion.
+
 #### Download Archive
 ```http
 GET /files/archives/{archiveId}/download
@@ -118,7 +121,7 @@ GET /files/archives/{archiveId}/download
 Response Headers:
 - Content-Length: {archive_size}   # Required for progress bars
 - Content-Type: application/zip
-- Content-Disposition: attachment; filename="archive_{id}.zip"
+- Content-Disposition: attachment; filename="{shoot title}-{type}.zip"
 ```
 
 ## Storage Strategy
@@ -164,9 +167,7 @@ MAX_PROCESSING_TIME_MS=30000
 
 # Archives
 ARCHIVE_BASE_PATH=/data
-MAX_ARCHIVE_SIZE=53687091200         # 50GB
 ARCHIVE_EXPIRATION_DAYS=7
-COMPRESSION_LEVEL=6
 ```
 
 ## File Processing
@@ -201,8 +202,8 @@ COMPRESSION_LEVEL=6
 - `file.uploaded` - New file stored
 - `file.processed` - Processing completed/failed
 - `file.deleted` - File removed
-- `archive.created` - Archive generation started
-- `archive.ready` - Archive available for download
+- `archive.created` - Archive queued
+- `archive.ready` - Archive available for download, with distinct requester emails in `requestedBy` and `shootTitle` when known
 
 ### Integration
 Uses `@tempsdarret/events` shared library for type-safe event handling.

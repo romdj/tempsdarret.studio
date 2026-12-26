@@ -14,7 +14,10 @@ export interface FileDocument extends Omit<FileModel, 'id' | 'createdAt' | 'upda
 
 // Archive document interface - extends Document but overrides date fields as Date
 export interface ArchiveDocument extends Omit<ArchiveModel, 'id' | 'createdAt' | 'updatedAt' | 'expiresAt'>, Document<string> {
-  expiresAt: Date;
+  expiresAt?: Date;
+  fileIds: string[];
+  requestedBy: string[];
+  requestKey?: string;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -69,7 +72,11 @@ const archiveSchema = new Schema<ArchiveDocument>({
   size: { type: Number, required: true, min: 0 },
   downloadUrl: { type: String, required: true },
   includesPhotographerOnly: { type: Boolean, default: false },
-  expiresAt: { type: Date, required: true, index: true },
+  expiresAt: Date,
+  fileIds: [String],
+  requestedBy: [String],
+  requestKey: { type: String, unique: true, sparse: true },
+  failureCode: String,
   status: { 
     type: String, 
     required: true, 
@@ -99,16 +106,6 @@ fileSchema.pre('save', function(next) {
     const month = String(date.getMonth() + 1).padStart(2, '0');
     const fileExtension = this.filename.split('.').pop() ?? 'bin';
     this.storagePath = `/data/files/${year}/${month}/${this._id}.${fileExtension}`;
-  }
-  next();
-});
-
-// Pre-save middleware for archive expiration (default 7 days)
-archiveSchema.pre('save', function(next) {
-  if (this.isNew && !this.expiresAt) {
-    const expiration = new Date();
-    expiration.setDate(expiration.getDate() + 7);
-    this.expiresAt = expiration;
   }
   next();
 });
@@ -150,7 +147,8 @@ function transformArchiveDocument(doc: ArchiveDocument): ArchiveModel {
     size: doc.size,
     downloadUrl: doc.downloadUrl,
     includesPhotographerOnly: doc.includesPhotographerOnly,
-    expiresAt: toISOString(doc.expiresAt),
+    expiresAt: doc.expiresAt?.toISOString(),
+    failureCode: doc.failureCode,
     status: doc.status,
     createdAt: toISOString(doc.createdAt),
     updatedAt: toISOString(doc.updatedAt),

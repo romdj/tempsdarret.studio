@@ -152,7 +152,10 @@ export async function buildApp(eventPublisher: EventPublisher = noopPublisher): 
   const app = await createServer();
   await setupRoutes(app, handlers);
   const stopProcessing = await services.fileService.startProcessing(config.processing.concurrency);
-  app.addHook('preClose', stopProcessing);
+  const stopArchives = await services.archiveService.startProcessing();
+  app.addHook('preClose', async () => {
+    await Promise.all([stopArchives(), stopProcessing()]);
+  });
   return { app, services };
 }
 

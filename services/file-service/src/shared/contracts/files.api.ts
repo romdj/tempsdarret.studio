@@ -70,7 +70,8 @@ export interface ArchiveModel {
   type: ArchiveType;
   size: number;
   downloadUrl: string;
-  expiresAt: string;
+  expiresAt?: string;
+  failureCode?: 'NO_SPACE' | 'GENERATION_FAILED';
   status: ProcessingStatus;
   createdAt: string;
   updatedAt: string;

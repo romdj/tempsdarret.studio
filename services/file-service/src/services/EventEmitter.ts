@@ -90,6 +90,7 @@ export class EventEmitter {
    * Emit archive ready event
    */
   async emitArchiveReady(data: ArchiveReadyData): Promise<void> {
+    if (!data.requestedBy.length) {return;}
     const event = {
       eventId: generateId(),
       eventType: FILE_EVENT_TYPES.ARCHIVE_READY,

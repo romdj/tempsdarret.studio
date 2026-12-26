@@ -12,6 +12,7 @@ import { ArchiveService } from '../../src/services/ArchiveService.js';
 import { FileModel } from '../../src/shared/contracts/files.api.js';
 
 vi.mock('../../src/persistence/shoots.js', () => ({
+  shootTitle: async () => undefined,
   shootExists: async (shootId: string) => shootId === 'shoot123'
 }));
 

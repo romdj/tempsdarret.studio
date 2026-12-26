@@ -7,7 +7,7 @@ import { finished } from 'node:stream/promises';
 import { FastifyRequest, FastifyReply } from 'fastify';
 import { canAccessShoot, sessionOf, type Session } from '@tempsdarret/shared/auth';
 import { isGuest } from '../persistence/guests.js';
-import { isDelivered, shootExists } from '../persistence/shoots.js';
+import { isDelivered, shootExists, shootTitle } from '../persistence/shoots.js';
 import { FileService } from '../services/FileService.js';
 import { ArchiveService } from '../services/ArchiveService.js';
 import {
@@ -336,6 +336,7 @@ export class FileHandlers {
         shootId,
         type,
         fileIds,
+        requestedBy: session.email,
         includePhotographerOnly: session.role === 'photographer',
       });
 
@@ -417,7 +418,7 @@ export class FileHandlers {
       }
 
       // Check if archive has expired
-      if (new Date() > new Date(archive.expiresAt)) {
+      if (archive.expiresAt && new Date() >= new Date(archive.expiresAt)) {
         reply.code(410).send({
           success: false,
           error: {
@@ -428,15 +429,18 @@ export class FileHandlers {
         return;
       }
 
-      // ✅ CRITICAL: Always include Content-Length for progress indication (ADR-026)
-      reply.header('Content-Length', archive.size.toString());
+      const range = downloadRange(request.headers, reply, archive.size, `"${archive.id}"`);
+      if (range === null) {
+        await reply.send();
+        return;
+      }
+      const title = await shootTitle(archive.shootId);
+      const filename = title ? `${title.replace(/[\\/]/g, '_')}-${archive.type}.zip` : `archive_${archiveId}.zip`;
       reply.header('Content-Type', 'application/zip');
-      reply.header('Content-Disposition', `attachment; filename="archive_${archiveId}.zip"`);
-      reply.header('Accept-Ranges', 'bytes');
+      reply.header('Content-Disposition', disposition(filename));
       reply.header('Cache-Control', 'private, max-age=0');
 
-      // Get archive download stream
-      const stream = await this.archiveService.createArchiveDownloadStream(archiveId);
+      const stream = await this.archiveService.createArchiveDownloadStream(archiveId, range);
       // Awaiting the reply keeps Fastify from ending the response before the
       // stream has been sent.
       await reply.send(stream);

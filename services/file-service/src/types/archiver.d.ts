@@ -3,7 +3,7 @@ declare module 'archiver' {
   import { Readable, Transform, Writable } from 'stream';
 
   interface ArchiverOptions {
-    zlib?: { level: number };
+    store?: boolean;
   }
 
   interface EntryData {

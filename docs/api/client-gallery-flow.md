@@ -33,8 +33,14 @@ cookie. Images need the cookie, since an `<img>` cannot send a header.
 | `GET /shoots/:id/gallery` | client, once delivered; photographer, always |
 | `PUT` / `DELETE /shoots/:id/favourites/:photoId` | client or photographer |
 | `GET /files/:photoId/download?resolution=thumb\|medium\|high` | client; without `resolution`, the original |
-| `POST /files/archives` `{ shootId, type: "jpeg"\|"raw"\|"complete", fileIds? }` | client; the whole gallery, or a selection such as the favourites |
-| `GET /files/archives/:id/download` | client; `404` until the ZIP is ready |
+| `POST /files/archives` `{ shootId, type: "jpeg"\|"raw"\|"complete", fileIds? }` | Client or photographer. Queue the whole gallery or a selection in the supplied order. |
+| `GET /files/archives/:id` | Poll for `pending`, `processing`, `completed` or `failed`. A failure includes `failureCode`. |
+| `GET /files/archives/:id/download` | Download the ZIP. Returns `404 ARCHIVE_NOT_READY` until ready and `410 ARCHIVE_EXPIRED` after expiry, until cleanup. |
+
+The same selection reuses the first ZIP and its order while queued, in progress or ready.
+A ZIP expires seven days after completion by default. To resume, send `Range: bytes=<offset>-`
+and the original `ETag` in `If-Range`. Append a `206` response or replace the partial file on `200`.
+After failure or expiry, POST again for a new ZIP. For `NO_SPACE`, ask the studio to free disk space first.
 
 Send all fields before the first file. A missing or late `shootId` or late
 `tags` returns `400 SHOOT_ID_FIRST`. A form without files returns `400 INVALID_FILE`.

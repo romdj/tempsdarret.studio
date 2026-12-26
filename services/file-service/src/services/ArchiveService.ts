@@ -5,17 +5,18 @@
 
 /* global NodeJS */
 
-import archiver from 'archiver';
-import { createWriteStream, createReadStream } from 'fs';
+import { createHash } from 'node:crypto';
+import { setTimeout as delay } from 'node:timers/promises';
 import fs from 'fs/promises';
 import path from 'path';
 import { Model } from 'mongoose';
+import { writeZip } from './zip.js';
+import { shootTitle } from '../persistence/shoots.js';
 import { FileService } from './FileService.js';
 import { EventEmitter } from './EventEmitter.js';
 import {
   ArchiveModel,
   ArchiveType,
-  ProcessingStatus,
   FileModel
 } from '../shared/contracts/files.api.js';
 import { 
@@ -29,30 +30,12 @@ export interface CreateArchiveRequest {
   type: ArchiveType;
   fileIds?: string[];
   includePhotographerOnly?: boolean;
+  requestedBy: string;
 }
 
 export interface ArchiveConfig {
   basePath: string;
-  maxArchiveSize: number; // Max size in bytes
   defaultExpirationDays: number;
-  compressionLevel: number;
-}
-
-/**
- * Number repeated filenames (photo.jpg, photo-2.jpg): cameras restart their
- * counters, and unzipping would silently overwrite the earlier photo.
- */
-function uniqueNames(filenames: string[]): string[] {
-  const taken = new Set<string>();
-  return filenames.map((filename) => {
-    const { name, ext } = path.parse(filename);
-    let candidate = `${name}${ext}`;
-    for (let n = 2; taken.has(candidate.toLowerCase()); n++) {
-      candidate = `${name}-${n}${ext}`;
-    }
-    taken.add(candidate.toLowerCase());
-    return candidate;
-  });
 }
 
 export class ArchiveService {
@@ -84,45 +67,40 @@ export class ArchiveService {
       throw new Error(`No files found for archive type: ${request.type}`);
     }
 
-    // Calculate estimated size
-    const estimatedSize = files.reduce((total, file) => total + file.size, 0);
-    
-    if (estimatedSize > this.config.maxArchiveSize) {
-      throw new Error(`Archive size ${estimatedSize} exceeds maximum allowed size ${this.config.maxArchiveSize}`);
-    }
+    const selected = new Set(files.map(file => file.id));
+    const fileIds = request.fileIds
+      ? [...new Set(request.fileIds)].filter(id => selected.has(id))
+      : [...selected];
+    const includesPhotographerOnly = files.some(file => file.photographerOnly);
+    const { shootId, type } = request;
+    // Only the first request decides entry order. The unique key compares sets.
+    const requestKey = createHash('sha256')
+      .update(JSON.stringify([shootId, type, includesPhotographerOnly, [...fileIds].sort()]))
+      .digest('hex');
 
-    // Create archive record
-    const expiresAt = new Date();
-    expiresAt.setDate(expiresAt.getDate() + this.config.defaultExpirationDays);
+    await this.archiveModel.updateOne(
+      { requestKey, status: 'completed', expiresAt: { $lte: new Date() } },
+      { $unset: { requestKey: 1 } }
+    );
+    const doc = await this.archiveModel.findOneAndUpdate(
+      { requestKey },
+      {
+        $setOnInsert: {
+          _id: archiveId, shootId, type, fileIds, includesPhotographerOnly,
+          size: 0, status: 'pending', downloadUrl: `/files/archives/${archiveId}/download`
+        },
+        $addToSet: { requestedBy: request.requestedBy }
+      },
+      { upsert: true, new: true }
+    );
+    const archive = transformArchiveDocument(doc);
+    if (archive.id !== archiveId) {return archive;}
 
-    const archiveDoc = new this.archiveModel({
-      _id: archiveId,
-      shootId: request.shootId,
-      type: request.type,
-      size: 0, // Will be updated when archive is completed
-      downloadUrl: `/files/archives/${archiveId}/download`,
-      includesPhotographerOnly: files.some(file => file.photographerOnly),
-      expiresAt,
-      status: 'pending',
-    });
-
-    const savedDoc = await archiveDoc.save();
-    const archive = transformArchiveDocument(savedDoc);
-
-    // Emit archive created event
     await this.eventEmitter.emitArchiveCreated({
-      archiveId,
-      shootId: request.shootId,
-      archiveType: request.type,
-      fileCount: files.length,
-      estimatedSize,
-      status: 'pending',
-      createdAt: archive.createdAt,
+      archiveId, shootId, archiveType: type, fileCount: files.length,
+      estimatedSize: files.reduce((total, file) => total + file.size, 0),
+      status: 'pending', createdAt: archive.createdAt
     });
-
-    // Start background archive generation
-    this.startArchiveGeneration(archiveId, files);
-
     return archive;
   }
 
@@ -150,15 +128,10 @@ export class ArchiveService {
    * Create download stream for archive
    */
   async createArchiveDownloadStream(
-    archiveId: string
+    archiveId: string, range?: { start: number; end: number }
   ): Promise<NodeJS.ReadableStream> {
-    const archive = await this.getArchiveById(archiveId);
-    if (archive?.status !== 'completed') {
-      throw new Error('Archive not ready for download');
-    }
-
-    const archivePath = this.getArchivePath(archiveId);
-    return createReadStream(archivePath);
+    const handle = await fs.open(this.getArchivePath(archiveId), 'r');
+    return handle.createReadStream(range);
   }
 
   /**
@@ -189,7 +162,7 @@ export class ArchiveService {
    */
   async cleanupExpiredArchives(): Promise<number> {
     const expiredArchives = await this.archiveModel.find({
-      expiresAt: { $lt: new Date() }
+      status: 'completed', expiresAt: { $lte: new Date() }
     });
 
     let cleanedCount = 0;
@@ -207,90 +180,90 @@ export class ArchiveService {
     return cleanedCount;
   }
 
-  /**
-   * Update archive status
-   */
-  async updateArchiveStatus(
-    archiveId: string,
-    status: ProcessingStatus,
-    size?: number
-  ): Promise<void> {
-    const update: Record<string, unknown> = { status, updatedAt: new Date() };
-    if (size) {
-      update.size = size;
+  async startProcessing(): Promise<() => Promise<void>> {
+    await this.archiveModel.init();
+    const interrupted = await this.archiveModel.find({ status: 'processing' }).select('_id');
+    for (const doc of interrupted) {
+      const destination = this.getArchivePath(doc._id);
+      await fs.rm(destination + '.tmp', { force: true });
+      await fs.rm(destination, { force: true });
     }
+    await this.archiveModel.updateMany({ status: 'processing' }, { status: 'pending' });
+    const controller = new AbortController();
+    const worker = this.run(controller.signal);
+    return async () => {
+      controller.abort();
+      await worker;
+    };
+  }
 
-    await this.archiveModel.updateOne({ _id: archiveId }, update);
-
-    // Emit archive ready event if completed
-    if (status === 'completed') {
-      const archive = await this.getArchiveById(archiveId);
-      if (archive) {
-        await this.eventEmitter.emitArchiveReady({
-          archiveId,
-          shootId: archive.shootId,
-          finalSize: archive.size,
-          downloadUrl: archive.downloadUrl,
-          expiresAt: archive.expiresAt,
-          readyAt: new Date().toISOString(),
-        });
+  private async run(signal: AbortSignal): Promise<void> {
+    while (!signal.aborted) {
+      try {
+        const job = await this.archiveModel.findOneAndUpdate(
+          { status: 'pending' }, { status: 'processing' }, { sort: { createdAt: 1 }, new: true }
+        );
+        if (job) {
+          await this.generate(job, signal);
+          continue;
+        }
+      } catch (error) {
+        // eslint-disable-next-line no-console
+        console.error('Archive worker failed', error);
       }
+      await delay(250, undefined, { signal }).catch(() => undefined);
     }
   }
 
-  /**
-   * Generate archive file in background
-   */
-  private async startArchiveGeneration(
-    archiveId: string,
-    files: FileModel[]
-  ): Promise<void> {
-    process.nextTick(async () => {
-      try {
-        await this.updateArchiveStatus(archiveId, 'processing');
-        
-        const archivePath = this.getArchivePath(archiveId);
-        
-        // Ensure archive directory exists
-        await fs.mkdir(path.dirname(archivePath), { recursive: true });
-
-        // Create ZIP archive
-        const output = createWriteStream(archivePath);
-        const archive = archiver('zip', {
-          zlib: { level: this.config.compressionLevel }
-        });
-
-        archive.pipe(output);
-
-        // Listen before finalizing: the ZIP can close before finalize() returns
-        const written = new Promise<void>((resolve, reject) => {
-          output.on('close', () => resolve());
-          output.on('error', reject);
-          archive.on('error', reject);
-          archive.on('warning', reject); // e.g. a photo missing from storage
-        });
-
-        const names = uniqueNames(files.map(({ filename }) => filename));
-        files.forEach((file, index) => {
-          archive.file(this.fileService.resolveOriginalPath(file), { name: names[index] });
-        });
-
-        await Promise.all([archive.finalize(), written]);
-
-        // Get final archive size
-        const stats = await fs.stat(archivePath);
-        
-        // Update archive status
-        await this.updateArchiveStatus(archiveId, 'completed', stats.size);
-
-        // eslint-disable-next-line no-console
-        console.log(`Archive ${archiveId} completed: ${stats.size} bytes`);
-
-      } catch (error) {
-        // eslint-disable-next-line no-console
-        console.error(`Archive generation failed for ${archiveId}:`, error);
-        await this.updateArchiveStatus(archiveId, 'failed');
+  private async generate(job: ArchiveDocument, signal: AbortSignal): Promise<void> {
+    const archiveId = job._id;
+    const destination = this.getArchivePath(archiveId);
+    let size: number;
+    try {
+      const files = await this.fileService.getFilesByIds(job.fileIds);
+      if (!files.length) {throw new Error('All selected files were deleted');}
+      const byId = new Map(files.map(file => [file.id, file]));
+      const total = files.reduce((sum, file) => sum + file.size, 0);
+      await fs.mkdir(path.dirname(destination), { recursive: true });
+      const { bavail, bsize } = await fs.statfs(path.dirname(destination));
+      if (bavail * bsize < total * 1.05) {
+        throw Object.assign(new Error('Not enough disk space for ZIP'), { code: 'ENOSPC' });
       }
+      const entries = job.fileIds.flatMap(id => {
+        const file = byId.get(id);
+        return file ? [{
+          filename: file.filename,
+          source: this.fileService.resolveOriginalPath(file),
+          deleted: async (): Promise<boolean> => !await this.fileService.getFileById(id)
+        }] : [];
+      });
+      size = await writeZip(destination, entries, signal);
+      signal.throwIfAborted();
+    } catch (error) {
+      if (signal.aborted) {
+        await fs.rm(destination, { force: true });
+        await this.archiveModel.updateOne({ _id: archiveId }, { status: 'pending' });
+        return;
+      }
+      const failureCode = (error as NodeJS.ErrnoException).code === 'ENOSPC' ? 'NO_SPACE' : 'GENERATION_FAILED';
+      // eslint-disable-next-line no-console
+      console.error(`Archive ${archiveId} failed: ${failureCode}`, error);
+      await this.archiveModel.updateOne({ _id: archiveId }, {
+        $set: { status: 'failed', failureCode }, $unset: { requestKey: 1 }
+      });
+      return;
+    }
+
+    const readyAt = new Date();
+    const expiresAt = new Date(readyAt.getTime() + this.config.defaultExpirationDays * 86400000);
+    const ready = await this.archiveModel.findByIdAndUpdate(
+      archiveId, { status: 'completed', size, expiresAt }, { new: true }
+    );
+    if (!ready?.requestedBy.length) {return;}
+    await this.eventEmitter.emitArchiveReady({
+      archiveId, shootId: ready.shootId, requestedBy: ready.requestedBy,
+      shootTitle: await shootTitle(ready.shootId), finalSize: size,
+      downloadUrl: ready.downloadUrl, expiresAt: expiresAt.toISOString(), readyAt: readyAt.toISOString()
     });
   }
 

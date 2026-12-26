@@ -20,9 +20,7 @@ export interface FileServiceConfig {
   };
   archive: {
     basePath: string;
-    maxArchiveSize: number;
     defaultExpirationDays: number;
-    compressionLevel: number;
   };
 }
 
@@ -54,9 +52,7 @@ export const config: FileServiceConfig = {
   // Archive configuration
   archive: {
     basePath: process.env.ARCHIVE_BASE_PATH ?? storageRoot,
-    maxArchiveSize: parseInt(process.env.MAX_ARCHIVE_SIZE ?? '53687091200'), // 50GB
     defaultExpirationDays: parseInt(process.env.ARCHIVE_EXPIRATION_DAYS ?? '7'),
-    compressionLevel: parseInt(process.env.COMPRESSION_LEVEL ?? '6'),
   },
 };
 
