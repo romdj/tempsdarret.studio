@@ -4,7 +4,7 @@
 
 **Goal:** Add bilingual FR/EN routing (Paraglide) and switch the SvelteKit build to static output, since the site's first deployment target is an AWS S3 static website.
 
-**Architecture:** [Paraglide JS 2.x](https://paraglidejs.com/sveltekit) is SvelteKit's official i18n integration — a compiler that turns `messages/{locale}.json` into tree-shaken, type-safe `m.*` functions, plus a `strategy` chain (`url` → `cookie` → `preferredLanguage` → `baseLocale`) that resolves the active locale without hand-written redirect code. French is the **unprefixed** base locale (`/`, `/portfolio`); English is prefixed (`/en`, `/en/portfolio`). Because the target host is S3 (no server), the app switches from `adapter-auto` to `adapter-static` with prerendering on — Paraglide's middleware still runs, just at *build* time (once per discovered locale/route pair) instead of per-request, baking out static HTML per locale. The existing cookie-gated `(admin)`/`(client)` portal can't be prerendered (it depends on a per-request cookie check); those route groups are explicitly excluded from prerendering and fall back to the adapter's SPA shell, unchanged from their current (legacy, out-of-scope) behavior.
+**Architecture:** [Paraglide JS 2.x](https://paraglidejs.com/sveltekit) is SvelteKit's official i18n integration — a compiler that turns `messages/{locale}.json` into tree-shaken, type-safe `m.*` functions, plus a `strategy` chain (`url` → `cookie` → `preferredLanguage` → `baseLocale`) that resolves the active locale without hand-written redirect code. Both locales are **prefixed** (`/fr`, `/fr/portfolio`; `/en`, `/en/portfolio`); French is the base locale, used as the last fallback. Because the target host is S3 (no server), the app switches from `adapter-auto` to `adapter-static` with prerendering on — Paraglide's middleware still runs, just at *build* time (once per discovered locale/route pair) instead of per-request, baking out static HTML per locale. The existing cookie-gated `(admin)`/`(client)` portal can't be prerendered (it depends on a per-request cookie check); those route groups are explicitly excluded from prerendering and fall back to the adapter's SPA shell, unchanged from their current (legacy, out-of-scope) behavior.
 
 **Tech Stack:** `@inlang/paraglide-js` 2.x, `@sveltejs/adapter-static`, SvelteKit 2 hooks (`hooks.server.ts`, `hooks.ts`).
 
@@ -12,8 +12,8 @@ This is **Phase 2 of 4** implementing `frontend/DESIGN.md`. Depends on Phase 1 (
 
 ## Global Constraints
 
-- Base locale **French**, unprefixed. English prefixed at `/en`. Decided in `frontend/DESIGN.md` §8.
-- Locale detection order: `url` → `cookie` → `preferredLanguage` → `baseLocale`. No hand-written redirect logic — the strategy chain handles it.
+- Base locale **French**. Both locales prefixed, at `/fr` and `/en`. Decided in `frontend/DESIGN.md` §8.
+- Locale detection order: `url` → `cookie` → `preferredLanguage` → `baseLocale`. No hand-written redirect logic in the app — the strategy chain handles it. `urlPatterns` must prefix both locales: Paraglide's default pattern reads every unprefixed address as the base locale, so `cookie` and `preferredLanguage` would never run.
 - All package installs and scripts run with **pnpm**.
 - Do not modify the *behavior* of `(admin)`/`(client)`/`auth` routes — only add the minimal `prerender = false` needed so the static build doesn't fail on them. No redesign, no auth-flow changes.
 - `$lib/paraglide/` is **generated code** (compiled by the Paraglide Vite plugin from `project.inlang/` + `messages/*.json`) — never hand-edit files under it, and it's gitignored.
@@ -110,7 +110,23 @@ git commit -m "feat(frontend): initialize the Paraglide inlang project (fr/en)"
 +			project: './project.inlang',
 +			outdir: './src/lib/paraglide',
 +			emitTsDeclarations: true,
-+			strategy: ['url', 'cookie', 'preferredLanguage', 'baseLocale']
++			strategy: ['url', 'cookie', 'preferredLanguage', 'baseLocale'],
++			urlPatterns: [
++				{
++					pattern: '/',
++					localized: [
++						['fr', '/fr'],
++						['en', '/en']
++					]
++				},
++				{
++					pattern: '/:path(.*)?',
++					localized: [
++						['fr', '/fr/:path(.*)?'],
++						['en', '/en/:path(.*)?']
++					]
++				}
++			]
 +		})
 +	],
  	test: {
@@ -144,7 +160,7 @@ Expected: succeeds (the generated `.d.ts` files make `$lib/paraglide/*` imports 
 
 ```bash
 git add frontend/vite.config.ts frontend/.gitignore
-git commit -m "feat(frontend): wire the Paraglide Vite plugin (fr unprefixed, en prefixed)"
+git commit -m "feat(frontend): wire the Paraglide Vite plugin (fr and en prefixed)"
 ```
 
 ---
@@ -306,7 +322,7 @@ In `frontend/src/routes/auth/magic-link/[token]/+page.server.ts`, add one line (
 - [ ] **Step 7: Verify the static build succeeds**
 
 Run: `cd frontend && pnpm run build`
-Expected: succeeds; `frontend/build/index.html` and `frontend/build/en/index.html` both exist (French unprefixed, English under `/en`).
+Expected: succeeds; the French and English home pages are both built, under `/fr` and `/en`. If the crawler does not reach them from `/`, list `/fr` and `/en` in `kit.prerender.entries`.
 
 - [ ] **Step 8: Commit**
 
@@ -325,7 +341,7 @@ git commit -m "build(frontend): switch to adapter-static for S3 hosting"
 
 **Interfaces:**
 - Consumes: `page` from `$app/state`, `resolve` from `$app/paths`, `locales`/`getLocale`/`localizeHref` from `$lib/paraglide/runtime` (Task 2).
-- Produces: `LangSwitch` — no props. Consumed by Phase 3's `Header`. Its links carry `data-sveltekit-reload`, which is what lets SvelteKit's build-time crawler discover and prerender the `/en/...` variant of every page (satisfying Task 4's static build).
+- Produces: `LangSwitch` — no props. Consumed by Phase 3's `Header`. Its links carry `data-sveltekit-reload`, which is what lets SvelteKit's build-time crawler discover and prerender the `/fr/...` and `/en/...` variants of every page (satisfying Task 4's static build).
 
 - [ ] **Step 1: Write the failing test**
 
@@ -335,7 +351,7 @@ import { render, screen } from '@testing-library/svelte';
 import { describe, expect, it, vi } from 'vitest';
 
 vi.mock('$app/state', () => ({
-	page: { url: new URL('https://tempsdarret.studio/portfolio') }
+	page: { url: new URL('https://tempsdarret.studio/fr/portfolio') }
 }));
 
 vi.mock('$app/paths', () => ({
@@ -346,7 +362,7 @@ vi.mock('$lib/paraglide/runtime', () => ({
 	locales: ['fr', 'en'],
 	getLocale: () => 'fr',
 	localizeHref: (path: string, { locale }: { locale: string }) =>
-		locale === 'fr' ? path : `/en${path}`
+		path.replace(/^\/(fr|en)(?=\/|$)/, `/${locale}`)
 }));
 
 import LangSwitch from './LangSwitch.svelte';
@@ -367,6 +383,7 @@ describe('LangSwitch', () => {
 
 		expect(fr.className).toContain('td-lang-on');
 		expect(en.className).not.toContain('td-lang-on');
+		expect(fr).toHaveAttribute('href', '/fr/portfolio');
 		expect(en).toHaveAttribute('href', '/en/portfolio');
 	});
 });
@@ -438,7 +455,8 @@ git commit -m "feat(frontend): add the LangSwitch component"
 
 ## Self-Review Notes
 
-- **Spec coverage:** §8 (i18n: URL-based, French unprefixed/English prefixed, strategy-driven detection, `lang`/`dir`, LangSwitch) → Tasks 1, 2, 3, 5. Static/S3 hosting (from the user's stated deployment direction, not in the original `DESIGN.md` — added here since it directly determines the i18n *mechanism*, not just a later infra concern) → Task 4.
+- **Spec coverage:** §8 (i18n: URL-based, both locales prefixed, strategy-driven detection, `lang`/`dir`, LangSwitch) → Tasks 1, 2, 3, 5. Static/S3 hosting (from the user's stated deployment direction, not in the original `DESIGN.md` — added here since it directly determines the i18n *mechanism*, not just a later infra concern) → Task 4.
 - **Placeholder scan:** none — every step has complete, real code or an exact command.
 - **Type consistency:** `LangSwitch`'s consumed `locales`/`getLocale`/`localizeHref` signatures match Paraglide's real runtime API (verified against the current `@inlang/paraglide-js` 2.23.0 SvelteKit docs, not assumed). The mocked module shape in `LangSwitch.test.ts` matches exactly what the component imports.
+- **Known gap, to solve before launch:** a static site has no server to redirect an unprefixed address such as `/`. A CloudFront function in `pulumi/` has to do it, reading the locale cookie, then `Accept-Language`, then falling back to French.
 - **Known gap, explicitly out of scope:** the `(admin)`/`(client)` portal's cookie-based auth check doesn't function identically under a pure static/SPA-fallback deployment (no server to validate the cookie at request time) — Task 4 only makes the *build* succeed; making the portal's auth flow fully correct on S3-only hosting (e.g., client-side-only gating, or later adding CloudFront + a small compute layer) is future work, tracked separately from this design-system plan.
