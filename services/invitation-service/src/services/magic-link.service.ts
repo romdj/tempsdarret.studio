@@ -1,4 +1,4 @@
-import crypto from 'crypto';
+import { generateMagicToken, hashMagicToken } from '../shared/utils/magic-token';
 import { 
   MagicLinkGenerationRequest,
   MagicLinkValidationRequest,
@@ -22,10 +22,10 @@ export class MagicLinkService {
     }
 
     // Generate 64-character hex token (ADR-003)
-    const token = crypto.randomBytes(32).toString('hex');
+    const token = generateMagicToken();
     
     // Hash token for storage (ADR-003 security)
-    const hashedToken = crypto.createHash('sha256').update(token).digest('hex');
+    const hashedToken = hashMagicToken(token);
 
     // Create magic link with 15-minute expiry (ADR-003)
     const magicLinkData = {
@@ -57,7 +57,7 @@ export class MagicLinkService {
 
   async validateMagicLink(request: MagicLinkValidationRequest): Promise<AuthResponse> {
     // Hash provided token for comparison
-    const hashedToken = crypto.createHash('sha256').update(request.token).digest('hex');
+    const hashedToken = hashMagicToken(request.token);
     
     // Find magic link by hashed token
     const magicLink = await this.magicLinkRepository.findByToken(hashedToken);

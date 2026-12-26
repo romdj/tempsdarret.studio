@@ -10,7 +10,7 @@ import { EventPublisher } from '../shared/messaging/event-publisher';
 import { appConfig } from '../config/app.config';
 import { parseDuration } from '@tempsdarret/shared/config';
 import { z } from 'zod';
-import { randomBytes } from 'crypto';
+import { generateMagicToken, hashMagicToken } from '../shared/utils/magic-token';
 
 // Shoot context enriched by user-service so the invitation can be composed
 // (and its email sent by notification-service) without direct service calls.
@@ -83,10 +83,10 @@ export class InvitationService {
     });
 
     // Generate magic link (ADR-003: 64-char hex; 48h invitation TTL from config)
-    const token = randomBytes(32).toString('hex'); // 64-char hex
+    const token = generateMagicToken();
     const expiresAt = new Date(Date.now() + parseDuration(appConfig.invitationTtl));
-    const magicLink = await this.magicLinkRepository.create({
-      token,
+    await this.magicLinkRepository.create({
+      token: hashMagicToken(token),
       shootId: event.shootId,
       clientEmail: event.email,
       expiresAt,
@@ -94,7 +94,7 @@ export class InvitationService {
       accessCount: 0
     });
 
-    const magicLinkUrl = `${appConfig.appBaseUrl}/gallery/access/${magicLink.token}`;
+    const magicLinkUrl = `${appConfig.appBaseUrl}/gallery/access/${token}`;
 
     // Publish enriched invitation.created — carries everything the
     // notification service needs to compose the email on its own.
