@@ -22,6 +22,7 @@ export interface MagicLinkDocument extends Omit<MagicLink, 'id' | 'createdAt' | 
 
 // Invitation schema
 const invitationSchema = new Schema<InvitationDocument>({
+  studioId: { type: String, required: true },
   shootId: {
     type: String,
     required: true,
@@ -69,6 +70,7 @@ const invitationSchema = new Schema<InvitationDocument>({
 
 // Magic link schema
 const magicLinkSchema = new Schema<MagicLinkDocument>({
+  studioId: { type: String, required: true },
   token: {
     type: String,
     required: true,
@@ -129,11 +131,11 @@ const magicLinkSchema = new Schema<MagicLinkDocument>({
 });
 
 // Indexes
-invitationSchema.index({ shootId: 1, clientEmail: 1 });
+invitationSchema.index({ studioId: 1, shootId: 1, clientEmail: 1 });
 invitationSchema.index({ status: 1 });
 invitationSchema.index({ createdAt: -1 });
 
-magicLinkSchema.index({ clientEmail: 1, createdAt: -1 }); // For rate limiting
+magicLinkSchema.index({ studioId: 1, clientEmail: 1, createdAt: -1 }); // For rate limiting
 magicLinkSchema.index({ isActive: 1, expiresAt: 1 }); // For cleanup queries
 
 export const InvitationModel = model<InvitationDocument>('Invitation', invitationSchema);

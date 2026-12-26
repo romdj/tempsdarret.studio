@@ -126,6 +126,7 @@ describe('E2E: shoot.created → invitation.sent (in-process)', () => {
         {
           value: JSON.stringify({
             eventType: 'shoot.created',
+            studioId: 'tempsdarret',
             shootId,
             clientEmail,
             photographerId: 'photographer-e2e',

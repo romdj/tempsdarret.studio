@@ -39,20 +39,23 @@ export class MagicLinkService {
     const email = requestedEmail.toLowerCase();
     const studio = findStudioByPhotographer(email);
     const latest = studio ? null : await this.invitationRepository.findLatest(email);
-    if (!studio && !latest) {
+    const studioId = studio?.id ?? latest?.studioId;
+    if (!studioId) {
       return;
     }
-    if (await this.magicLinkRepository.getRecentTokensCount(email) >= MAX_LINKS_PER_MINUTE) {
+    if (await this.magicLinkRepository.getRecentTokensCount(email, studioId) >= MAX_LINKS_PER_MINUTE) {
       return;
     }
 
     const { url, expiresAt } = await this.minter.mint(
       email,
       studio ? 'photographer' : 'client',
+      studioId,
       latest?.shootId
     );
     await this.eventPublisher.publish('magic-links', {
       eventType: 'magic.link.requested',
+      studioId,
       email,
       ...(latest && { shootId: latest.shootId, shootTitle: latest.shootTitle }),
       magicLinkUrl: url,
@@ -83,11 +86,11 @@ export class MagicLinkService {
       timestamp: new Date().toISOString()
     });
 
-    // The click proves the address, so it opens every shoot of that client
+    // The click proves the address, so it opens their shoots at this studio
     const [shootIds, guestShootIds] = role === 'client'
       ? await Promise.all([
-        this.invitationRepository.findShootIds(clientEmail, 'client'),
-        this.invitationRepository.findShootIds(clientEmail, 'guest')
+        this.invitationRepository.findShootIds(clientEmail, 'client', magicLink.studioId),
+        this.invitationRepository.findShootIds(clientEmail, 'guest', magicLink.studioId)
       ])
       : [[], []];
     // Guest access is not in the session: it can be withdrawn at any moment, so

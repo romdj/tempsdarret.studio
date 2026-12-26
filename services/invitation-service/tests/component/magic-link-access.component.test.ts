@@ -43,9 +43,10 @@ describe('Magic link access', () => {
     }
   });
 
-  const invite = async (email = EMMA, shootId = 'shoot-1'): Promise<string> => {
+  const invite = async (email = EMMA, shootId = 'shoot-1', studioId = 'tempsdarret'): Promise<string> => {
     await invitationService.handleUserCreatedEvent({
       eventType: 'user.created',
+      studioId,
       userId: 'user-1',
       email,
       shootId,
@@ -62,6 +63,27 @@ describe('Magic link access', () => {
     app.inject({ url: `/magic-link/${token}` });
   const requestLink = async (email: string): Promise<LightMyRequestResponse> =>
     app.inject({ method: 'POST', url: '/magic-link', payload: { email } });
+
+  it('uses the latest invitation site and limits both kinds of access to that studio', async () => {
+    vi.stubEnv('STUDIOS', JSON.stringify(['a', 'b'].map(id => ({
+      id, name: id, siteUrl: `https://${id}.example/`, photographerEmails: []
+    }))));
+    const repository = new InvitationRepository();
+    for (const studioId of ['a', 'b']) {
+      await repository.create({
+        studioId, shootId: `guest-${studioId}`, clientEmail: EMMA, status: 'pending'
+      }, 'guest');
+      await invite(EMMA, `client-${studioId}`, studioId);
+    }
+    await requestLink(EMMA);
+    expect(published.at(-1)).toMatchObject({
+      eventType: 'magic.link.requested', studioId: 'b', shootId: 'client-b',
+      magicLinkUrl: expect.stringMatching(/^https:\/\/b\.example\/auth\/magic-link\//)
+    });
+    const { data } = (await open(latestToken('magicLinkUrl'))).json();
+    expect(data).toMatchObject({ shootIds: ['client-b'], guestShootIds: ['guest-b'] });
+    expect((await readSession(data.accessToken))?.shootIds).toEqual(['client-b']);
+  });
 
   it('signs the client in for 90 days, with all of their shoots', async () => {
     await invite(EMMA, 'shoot-1');
@@ -166,14 +188,17 @@ describe('Magic link access', () => {
   it('sends a working link when the photos are delivered', async () => {
     await invite();
     await invitationService.handleShootDeliveredEvent({
-      eventType: 'shoot.delivered', shootId: 'shoot-1', clientEmail: EMMA,
+      studioId: 'tempsdarret', eventType: 'shoot.delivered', shootId: 'shoot-1', clientEmail: EMMA,
       title: 'Emma & Louis', totalPhotos: 42
     });
-    expect(published.at(-1)).toMatchObject({ eventType: 'gallery.ready', totalPhotoCount: 42 });
+    expect(published.at(-1)).toMatchObject({ studioId: 'tempsdarret', eventType: 'gallery.ready', totalPhotoCount: 42 });
     expect((await open(latestToken('galleryUrl'))).statusCode).toBe(200);
   });
 
   it('includes a link when the photographer invites by hand', async () => {
+    await invitationService.handleShootCreatedEvent({
+      eventType: 'shoot.created', shootId: 'shoot-1', studioId: 'tempsdarret'
+    });
     const headers = await authHeaders();
     const res = await app.inject({
       method: 'POST', url: '/invitations', headers, payload: { shootId: 'shoot-1', clientEmail: EMMA }
@@ -184,7 +209,7 @@ describe('Magic link access', () => {
 
   it('ignores accounts created outside a shoot', async () => {
     await invitationService.handleUserCreatedEvent({
-      eventType: 'user.created', userId: 'u', email: EMMA, timestamp: new Date().toISOString()
+      studioId: 'tempsdarret', eventType: 'user.created', userId: 'u', email: EMMA, timestamp: new Date().toISOString()
     });
     expect(published).toEqual([]);
   });

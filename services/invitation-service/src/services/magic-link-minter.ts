@@ -1,4 +1,4 @@
-import { parseDuration } from '@tempsdarret/shared/config';
+import { findStudio, parseDuration } from '@tempsdarret/shared/config';
 import { appConfig } from '../config/app.config';
 import { MagicLinkRepository } from '../persistence/magic-link.repository';
 import { MagicLinkRole } from '../shared/contracts/invites.dto';
@@ -20,12 +20,17 @@ export interface MintedLink {
 export class MagicLinkMinter {
   constructor(private readonly magicLinkRepository: MagicLinkRepository) {}
 
-  async mint(clientEmail: string, role: MagicLinkRole, shootId?: string): Promise<MintedLink> {
-    await this.magicLinkRepository.deactivatePrevious(clientEmail, shootId);
+  async mint(clientEmail: string, role: MagicLinkRole, studioId: string, shootId?: string): Promise<MintedLink> {
+    const studio = findStudio(studioId);
+    if (!studio) {
+      throw new Error(`Studio "${studioId}" is not configured`);
+    }
+    await this.magicLinkRepository.deactivatePrevious(clientEmail, studioId, shootId);
 
     const token = generateMagicToken();
     const expiresAt = new Date(Date.now() + parseDuration(appConfig.invitationTtl));
     await this.magicLinkRepository.create({
+      studioId,
       token: hashMagicToken(token),
       clientEmail,
       role,
@@ -35,6 +40,6 @@ export class MagicLinkMinter {
       accessCount: 0
     });
 
-    return { url: `${appConfig.appBaseUrl}/auth/magic-link/${token}`, expiresAt };
+    return { url: `${studio.siteUrl.replace(/\/+$/, '')}/auth/magic-link/${token}`, expiresAt };
   }
 }

@@ -6,6 +6,7 @@ import { MagicLinkRepository } from '../../src/persistence/magic-link.repository
 import { EventPublisher } from '../../src/shared/messaging/event-publisher';
 
 const enrichedUserEvent: UserCreatedEvent = {
+  studioId: 'tempsdarret',
   eventType: 'user.created',
   userId: 'user_client_1',
   email: 'client@example.com',
@@ -56,6 +57,13 @@ describe('InvitationService.handleUserCreatedEvent — enriched invitation.creat
     service = new InvitationService(invitationRepo, magicLinkRepo, publisher);
   });
 
+  it('reports an unconfigured studio without issuing a link', async () => {
+    await expect(service.handleUserCreatedEvent({ ...enrichedUserEvent, studioId: 'unknown' }))
+      .rejects.toThrow(/unknown/);
+    expect(magicLinkRepo.create).not.toHaveBeenCalled();
+    expect(publisher.publish).not.toHaveBeenCalled();
+  });
+
   it('generates a 64-char hex token with a 7-day expiry (ADR-003)', async () => {
     await service.handleUserCreatedEvent(enrichedUserEvent);
 
@@ -73,6 +81,7 @@ describe('InvitationService.handleUserCreatedEvent — enriched invitation.creat
     expect(publisher.publish).toHaveBeenCalledWith(
       'invitations',
       expect.objectContaining({
+        studioId: 'tempsdarret',
         eventType: 'invitation.created',
         invitationId: 'inv_1',
         shootId: 'shoot_abc123',
@@ -92,6 +101,7 @@ describe('InvitationService.handleUserCreatedEvent — enriched invitation.creat
 
   it('handles the existing-client path (user.verified) with the same enriched invitation.created', async () => {
     const verifiedEvent: UserVerifiedEvent = {
+      studioId: 'tempsdarret',
       eventType: 'user.verified',
       userId: 'user_client_1',
       email: 'client@example.com',
@@ -109,6 +119,7 @@ describe('InvitationService.handleUserCreatedEvent — enriched invitation.creat
     expect(publisher.publish).toHaveBeenCalledWith(
       'invitations',
       expect.objectContaining({
+        studioId: 'tempsdarret',
         eventType: 'invitation.created',
         shootId: 'shoot_abc123',
         clientEmail: 'client@example.com',

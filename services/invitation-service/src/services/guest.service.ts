@@ -1,3 +1,5 @@
+import { ownsShoot, type Session } from '@tempsdarret/shared/auth';
+import { findShoot } from '../persistence/shoots';
 import { EventPublisher } from '../shared/messaging/event-publisher';
 import { Guest, Invitation } from '../shared/contracts/invites.dto';
 import { InvitationRepository } from '../persistence/invitation.repository';
@@ -29,11 +31,19 @@ export class GuestService {
     this.minter = new MagicLinkMinter(magicLinkRepository);
   }
 
+  async studioForShoot(session: Session, shootId: string): Promise<string | null> {
+    if (session.role === 'client') {
+      return session.shootIds.includes(shootId) ? this.invitationRepository.clientStudio(shootId) : null;
+    }
+    const shoot = session.studioId && await findShoot(shootId, session.studioId);
+    return shoot && ownsShoot(session, { id: shootId, studioId: shoot.studioId }) ? shoot.studioId : null;
+  }
+
   /** Invites a guest, or emails a fresh link to someone already invited. */
-  async invite(shootId: string, email: string, invitedBy: string): Promise<Guest> {
+  async invite(shootId: string, email: string, invitedBy: string, studioId: string): Promise<Guest> {
     const [clients, guests] = await Promise.all([
-      this.invitationRepository.findByShoot(shootId, 'client'),
-      this.invitationRepository.findByShoot(shootId, 'guest')
+      this.invitationRepository.findByShoot(shootId, 'client', studioId),
+      this.invitationRepository.findByShoot(shootId, 'guest', studioId)
     ]);
     const existing = guests.find((guest) => guest.clientEmail === email);
 
@@ -46,19 +56,20 @@ export class GuestService {
     if (!existing && guests.length >= MAX_GUESTS_PER_SHOOT) {
       throw new GuestError('TOO_MANY_GUESTS', `A gallery can have ${MAX_GUESTS_PER_SHOOT} guests`);
     }
-    if (await this.magicLinkRepository.getRecentTokensCount(email) >= MAX_LINKS_PER_MINUTE) {
+    if (await this.magicLinkRepository.getRecentTokensCount(email, studioId) >= MAX_LINKS_PER_MINUTE) {
       throw new GuestError('TOO_MANY_EMAILS', 'Wait a minute before emailing this person again');
     }
 
     const shootTitle = clients.find((client) => client.shootTitle)?.shootTitle;
     const invitation = existing ?? await this.invitationRepository.create(
-      { shootId, clientEmail: email, status: 'pending', ...(shootTitle && { shootTitle }) },
+      { studioId, shootId, clientEmail: email, status: 'pending', ...(shootTitle && { shootTitle }) },
       'guest'
     );
-    const { url, expiresAt } = await this.minter.mint(email, 'client', shootId);
+    const { url, expiresAt } = await this.minter.mint(email, 'client', studioId, shootId);
 
     await this.eventPublisher.publish('invitations', {
       eventType: 'guest.invited',
+      studioId,
       invitationId: invitation.id,
       shootId,
       shootTitle,
@@ -71,26 +82,33 @@ export class GuestService {
     return toGuest(invitation);
   }
 
-  async list(shootId: string): Promise<Guest[]> {
-    return (await this.invitationRepository.findByShoot(shootId, 'guest')).map(toGuest);
+  async list(shootId: string, studioId: string): Promise<Guest[]> {
+    return (await this.invitationRepository.findByShoot(shootId, 'guest', studioId)).map(toGuest);
   }
 
-  async find(guestId: string): Promise<Guest | null> {
-    const invitation = await this.invitationRepository.findById(guestId);
-    return invitation?.role === 'guest' ? toGuest(invitation) : null;
+  async find(guestId: string, session: Session): Promise<Invitation | null> {
+    if (session.role === 'client') {
+      return this.invitationRepository.findGuest(guestId, { shootIds: session.shootIds });
+    }
+    if (!session.studioId) {
+      return null;
+    }
+    const guest = await this.invitationRepository.findGuest(guestId, { studioId: session.studioId });
+    return guest && await this.studioForShoot(session, guest.shootId) ? guest : null;
   }
 
   /** Withdraws access at once, including on devices already signed in. */
-  async remove(guest: Guest): Promise<void> {
-    await this.magicLinkRepository.deactivatePrevious(guest.email, guest.shootId);
+  async remove(guest: Invitation): Promise<void> {
+    await this.magicLinkRepository.deactivatePrevious(guest.clientEmail, guest.studioId, guest.shootId);
     await this.eventPublisher.publish('invitations', {
       eventType: 'guest.removed',
+      studioId: guest.studioId,
       shootId: guest.shootId,
-      guestEmail: guest.email,
+      guestEmail: guest.clientEmail,
       timestamp: new Date().toISOString()
     });
     // Last, so a failure above leaves the guest listed and removable again
-    await this.invitationRepository.delete(guest.id);
+    await this.invitationRepository.delete(guest.id, guest.studioId);
   }
 }
 

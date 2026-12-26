@@ -1,3 +1,4 @@
+import { findShoot, rememberShoot } from '../persistence/shoots';
 import {
   CreateInvitationRequest,
   SendInvitationRequest,
@@ -13,6 +14,7 @@ import { z } from 'zod';
 // Shoot context enriched by user-service so the invitation can be composed
 // (and its email sent by notification-service) without direct service calls.
 interface EnrichedUserEvent {
+  studioId: string;
   email: string;
   shootId?: string;
   shootTitle?: string;
@@ -25,6 +27,7 @@ interface EnrichedUserEvent {
 // Consumed events arrive as untyped JSON off Kafka — validated at the boundary
 // (schema.parse) rather than cast; types are inferred from the schemas.
 const enrichedUserEventShape = {
+  studioId: z.string().min(1),
   email: z.string(),
   shootId: z.string().optional(),
   shootTitle: z.string().optional(),
@@ -51,9 +54,15 @@ export const userVerifiedEventSchema = z.object({
 });
 export type UserVerifiedEvent = z.infer<typeof userVerifiedEventSchema>;
 
-export const shootDeliveredEventSchema = z.object({
-  eventType: z.literal('shoot.delivered'),
+export const shootCreatedEventSchema = z.object({
+  eventType: z.literal('shoot.created'),
+  studioId: z.string().min(1),
   shootId: z.string(),
+  title: z.string().optional()
+});
+
+export const shootDeliveredEventSchema = shootCreatedEventSchema.extend({
+  eventType: z.literal('shoot.delivered'),
   clientEmail: z.string(),
   title: z.string(),
   totalPhotos: z.number()
@@ -88,19 +97,25 @@ export class InvitationService {
     return this.invite(event.email, event.shootId, event);
   }
 
+  async handleShootCreatedEvent(event: z.infer<typeof shootCreatedEventSchema>): Promise<void> {
+    await rememberShoot(event);
+  }
+
   // The photos are online: send a fresh link, the first one has likely expired.
   async handleShootDeliveredEvent(event: ShootDeliveredEvent): Promise<void> {
-    const guests = await this.invitationRepository.findByShoot(event.shootId, 'guest');
+    await rememberShoot(event);
+    const guests = await this.invitationRepository.findByShoot(event.shootId, 'guest', event.studioId);
     for (const email of [event.clientEmail, ...guests.map((guest) => guest.clientEmail)]) {
       await this.announceGallery(event, email);
     }
   }
 
   private async announceGallery(event: ShootDeliveredEvent, email: string): Promise<void> {
-    const { url } = await this.minter.mint(email, 'client', event.shootId);
+    const { url } = await this.minter.mint(email, 'client', event.studioId, event.shootId);
 
     await this.eventPublisher.publish('invitations', {
       eventType: 'gallery.ready',
+      studioId: event.studioId,
       shootId: event.shootId,
       clientEmail: email,
       eventName: event.title,
@@ -110,8 +125,12 @@ export class InvitationService {
     });
   }
 
-  async createInvitation(request: CreateInvitationRequest): Promise<Invitation> {
-    return this.invite(request.clientEmail, request.shootId, {});
+  async createInvitation(request: CreateInvitationRequest, studioId: string): Promise<Invitation | null> {
+    const shoot = await findShoot(request.shootId, studioId);
+    if (!shoot) {
+      return null;
+    }
+    return this.invite(request.clientEmail, shoot.shootId, { studioId: shoot.studioId, shootTitle: shoot.title });
   }
 
   // Publishes everything the notification service needs to write the email.
@@ -120,16 +139,19 @@ export class InvitationService {
     shootId: string,
     context: InvitationContext
   ): Promise<Invitation> {
+    const { studioId } = context;
     const invitation = await this.invitationRepository.create({
+      studioId,
       shootId,
       clientEmail,
       ...(context.shootTitle !== undefined && { shootTitle: context.shootTitle }),
       status: 'pending' as const
     });
-    const { url, expiresAt } = await this.minter.mint(clientEmail, 'client', shootId);
+    const { url, expiresAt } = await this.minter.mint(clientEmail, 'client', studioId, shootId);
 
     await this.eventPublisher.publish('invitations', {
       eventType: 'invitation.created',
+      studioId,
       invitationId: invitation.id,
       shootId: invitation.shootId,
       clientEmail: invitation.clientEmail,
@@ -148,26 +170,27 @@ export class InvitationService {
     return invitation;
   }
 
-  async listInvitations(query: InvitationQuery): Promise<Invitation[]> {
-    return this.invitationRepository.list(query);
+  async listInvitations(query: InvitationQuery, studioId: string): Promise<Invitation[]> {
+    return this.invitationRepository.list(query, studioId);
   }
 
-  async getInvitation(inviteId: string): Promise<Invitation | null> {
-    return this.invitationRepository.findById(inviteId);
+  async getInvitation(inviteId: string, studioId: string): Promise<Invitation | null> {
+    return this.invitationRepository.findById(inviteId, studioId);
   }
 
-  async sendInvitation(inviteId: string, _request: SendInvitationRequest): Promise<{ sent: boolean }> {
-    const invitation = await this.invitationRepository.findById(inviteId);
+  async sendInvitation(inviteId: string, _request: SendInvitationRequest, studioId: string): Promise<{ sent: boolean }> {
+    const invitation = await this.invitationRepository.findById(inviteId, studioId);
     if (invitation === null) {
       throw new Error('Invitation not found');
     }
 
     // Update invitation status
-    await this.invitationRepository.update(inviteId, { status: 'sent' });
+    await this.invitationRepository.update(inviteId, { status: 'sent' }, studioId);
 
     // Publish invitation.sent event
     await this.eventPublisher.publish('invitations', {
       eventType: 'invitation.sent',
+      studioId,
       invitationId: inviteId,
       shootId: invitation.shootId,
       clientEmail: invitation.clientEmail,

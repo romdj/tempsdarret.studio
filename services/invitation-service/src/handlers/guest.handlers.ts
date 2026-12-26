@@ -1,5 +1,5 @@
 import { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
-import { canAccessShoot, sessionOf } from '@tempsdarret/shared/auth';
+import { sessionOf } from '@tempsdarret/shared/auth';
 import { InviteGuestRequestSchema } from '../shared/contracts/invites.dto';
 import { GuestError, GuestErrorCode, GuestService } from '../services/guest.service';
 
@@ -25,11 +25,12 @@ export class GuestHandlers {
       return fail(reply, 400, 'A shoot and a valid email address are required');
     }
     const { shootId, email } = body.data;
-    if (!canAccessShoot(session, shootId)) {
+    const studioId = await this.guestService.studioForShoot(session, shootId);
+    if (!studioId) {
       return fail(reply, 404, 'Shoot not found', 'SHOOT_NOT_FOUND');
     }
     try {
-      const guest = await this.guestService.invite(shootId, email, session.email);
+      const guest = await this.guestService.invite(shootId, email, session.email, studioId);
       await reply.status(201).send({ success: true, data: guest });
     } catch (error) {
       if (!(error instanceof GuestError)) {
@@ -44,10 +45,11 @@ export class GuestHandlers {
     reply: FastifyReply
   ): Promise<void> {
     const { shootId } = request.query;
-    if (!shootId || !canAccessShoot(sessionOf(request), shootId)) {
+    const studioId = typeof shootId === 'string' && await this.guestService.studioForShoot(sessionOf(request), shootId);
+    if (!shootId || !studioId) {
       return fail(reply, 404, 'Shoot not found', 'SHOOT_NOT_FOUND');
     }
-    await reply.send({ success: true, data: await this.guestService.list(shootId) });
+    await reply.send({ success: true, data: await this.guestService.list(shootId, studioId) });
   }
 
   async remove(
@@ -55,8 +57,9 @@ export class GuestHandlers {
     reply: FastifyReply
   ): Promise<void> {
     const { guestId } = request.params;
-    const guest = /^[a-f0-9]{24}$/.test(guestId) ? await this.guestService.find(guestId) : null;
-    if (!guest || !canAccessShoot(sessionOf(request), guest.shootId)) {
+    const session = sessionOf(request);
+    const guest = /^[a-f0-9]{24}$/.test(guestId) ? await this.guestService.find(guestId, session) : null;
+    if (!guest) {
       return fail(reply, 404, 'Guest not found');
     }
     await this.guestService.remove(guest);

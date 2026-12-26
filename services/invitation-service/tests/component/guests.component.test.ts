@@ -30,7 +30,7 @@ describe('Guests of a client', () => {
 
   const inviteClient = async (email: string, shootId: string): Promise<void> => {
     await invitations.handleUserCreatedEvent({
-      eventType: 'user.created', userId: 'u', email, shootId, shootTitle: 'Emma & Louis', timestamp: ''
+      studioId: 'tempsdarret', eventType: 'user.created', userId: 'u', email, shootId, shootTitle: 'Emma & Louis', timestamp: ''
     });
   };
   beforeEach(async () => {
@@ -56,10 +56,39 @@ describe('Guests of a client', () => {
     return app.inject({ url: `/magic-link/${token}` });
   };
 
+  it('hides invitations and guests from another photographer and keeps the guest link valid', async () => {
+    await invitations.handleShootCreatedEvent({
+      eventType: 'shoot.created', shootId: 'shoot-1', studioId: 'tempsdarret'
+    });
+    const guest = (await inviteAunt()).json().data;
+    const owner = await authHeaders();
+    const headers = await authHeaders({ studioId: 'b' });
+    const url = '/invitations';
+    const before = (await app.inject({ url, headers: owner })).json().data;
+    const client = before.find((entry: { clientEmail: string }) => entry.clientEmail === EMMA);
+    const item = `${url}/${client.id}`;
+    expect((await app.inject({ url, headers })).json().data).toEqual([]);
+    expect((await app.inject({ url: item, headers })).statusCode).toBe(404);
+    expect((await app.inject({ method: 'POST', url: `${item}/send`, headers, payload: {} })).statusCode).toBe(404);
+    for (const shootId of ['shoot-1', 'missing']) {
+      const payload = { shootId, clientEmail: AUNT, studioId: 'b' };
+      expect((await app.inject({ method: 'POST', url, headers, payload })).statusCode).toBe(404);
+    }
+    const guests = '/invitations/guests';
+    expect((await app.inject({ url: `${guests}?shootId=shoot-1`, headers })).statusCode).toBe(404);
+    expect((await app.inject({
+      method: 'POST', url: guests, headers, payload: { shootId: 'shoot-1', email: 'other@example.com' }
+    })).statusCode).toBe(404);
+    expect((await app.inject({ method: 'DELETE', url: `${guests}/${guest.id}`, headers })).statusCode).toBe(404);
+    expect((await app.inject({ url, headers: owner })).json().data).toEqual(before);
+    expect(published).toHaveLength(1);
+    expect((await openLatestLink()).json().data.guestShootIds).toEqual(['shoot-1']);
+  });
+
   it('emails the guest a link that opens the shared gallery only as a guest', async () => {
     expect((await inviteAunt()).statusCode).toBe(201);
     expect(published.at(-1)).toMatchObject({
-      eventType: 'guest.invited', guestEmail: AUNT, invitedBy: EMMA, shootTitle: 'Emma & Louis'
+      studioId: 'tempsdarret', eventType: 'guest.invited', guestEmail: AUNT, invitedBy: EMMA, shootTitle: 'Emma & Louis'
     });
     expect((await openLatestLink()).json().data).toMatchObject({
       clientEmail: AUNT, shootIds: [], guestShootIds: ['shoot-1']
@@ -84,7 +113,7 @@ describe('Guests of a client', () => {
     const { id } = (await inviteAunt()).json().data;
     const link = published.at(-1)?.['magicLinkUrl'];
     expect((await call('DELETE', `/${id}`)).statusCode).toBe(204);
-    expect(published.at(-1)).toMatchObject({ eventType: 'guest.removed', shootId: 'shoot-1', guestEmail: AUNT });
+    expect(published.at(-1)).toMatchObject({ studioId: 'tempsdarret', eventType: 'guest.removed', shootId: 'shoot-1', guestEmail: AUNT });
     const opened = await app.inject({ url: `/magic-link/${String(link).split('/').pop()}` });
     expect(opened.statusCode).toBe(401);
     expect((await call('GET', '?shootId=shoot-1')).json().data).toEqual([]);
@@ -115,7 +144,7 @@ describe('Guests of a client', () => {
     await inviteAunt();
     published.length = 0;
     await invitations.handleShootDeliveredEvent({
-      eventType: 'shoot.delivered', shootId: 'shoot-1', clientEmail: EMMA, title: 'Emma & Louis', totalPhotos: 2
+      studioId: 'tempsdarret', eventType: 'shoot.delivered', shootId: 'shoot-1', clientEmail: EMMA, title: 'Emma & Louis', totalPhotos: 2
     });
     expect(published.map((event) => event['clientEmail'])).toEqual([EMMA, AUNT]);
   });

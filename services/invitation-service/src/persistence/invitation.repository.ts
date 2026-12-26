@@ -1,3 +1,4 @@
+import { Types } from 'mongoose';
 import { 
   Invitation, 
   InvitationRole,
@@ -11,19 +12,33 @@ const withRole = (role: InvitationRole): Record<string, unknown> =>
   ({ role: role === 'guest' ? 'guest' : { $ne: 'guest' } });
 
 export class InvitationRepository {
-  async create(data: CreateInvitationRequest, role: InvitationRole = 'client'): Promise<Invitation> {
+  async create(data: CreateInvitationRequest & { studioId: string }, role: InvitationRole = 'client'): Promise<Invitation> {
     const invitation = new InvitationModel({ ...data, role });
     const savedInvitation = await invitation.save();
     return this.documentToInvitation(savedInvitation);
   }
 
-  async findById(id: string): Promise<Invitation | null> {
-    const invitation = await InvitationModel.findById(id);
+  async findById(id: string, studioId: string): Promise<Invitation | null> {
+    if (!Types.ObjectId.isValid(id)) {
+      return null;
+    }
+    const invitation = await InvitationModel.findOne({ _id: id, studioId });
     return invitation ? this.documentToInvitation(invitation) : null;
   }
 
-  async list(query: InvitationQuery): Promise<Invitation[]> {
-    const filter: Record<string, unknown> = {};
+  async clientStudio(shootId: string): Promise<string | null> {
+    const client = await InvitationModel.findOne({ shootId, ...withRole('client') }).select('studioId');
+    return client?.studioId ?? null;
+  }
+
+  async findGuest(id: string, scope: { studioId: string } | { shootIds: string[] }): Promise<Invitation | null> {
+    const filter = 'studioId' in scope ? scope : { shootId: { $in: scope.shootIds } };
+    const guest = await InvitationModel.findOne({ _id: id, role: 'guest', ...filter });
+    return guest ? this.documentToInvitation(guest) : null;
+  }
+
+  async list(query: InvitationQuery, studioId: string): Promise<Invitation[]> {
+    const filter: Record<string, unknown> = { studioId };
 
     if (query.shootId) {
       filter['shootId'] = query.shootId;
@@ -44,24 +59,24 @@ export class InvitationRepository {
   }
 
   async findLatest(clientEmail: string): Promise<Invitation | null> {
-    const invitation = await InvitationModel.findOne({ clientEmail }).sort({ createdAt: -1 });
+    const invitation = await InvitationModel.findOne({ clientEmail }).sort({ createdAt: -1, _id: -1 });
     return invitation ? this.documentToInvitation(invitation) : null;
   }
 
-  async findShootIds(clientEmail: string, role: InvitationRole): Promise<string[]> {
-    return InvitationModel.distinct('shootId', { clientEmail, ...withRole(role) });
+  async findShootIds(clientEmail: string, role: InvitationRole, studioId: string): Promise<string[]> {
+    return InvitationModel.distinct('shootId', { studioId, clientEmail, ...withRole(role) });
   }
 
-  async findByShoot(shootId: string, role: InvitationRole): Promise<Invitation[]> {
+  async findByShoot(shootId: string, role: InvitationRole, studioId: string): Promise<Invitation[]> {
     const invitations = await InvitationModel
-      .find({ shootId, ...withRole(role) })
+      .find({ studioId, shootId, ...withRole(role) })
       .sort({ createdAt: -1 });
     return invitations.map((invitation) => this.documentToInvitation(invitation));
   }
 
-  async update(id: string, data: Partial<Invitation>): Promise<Invitation> {
-    const updatedInvitation = await InvitationModel.findByIdAndUpdate(
-      id,
+  async update(id: string, data: Pick<Invitation, 'status'>, studioId: string): Promise<Invitation> {
+    const updatedInvitation = await InvitationModel.findOneAndUpdate(
+      { _id: id, studioId },
       { ...data, updatedAt: new Date() },
       { new: true }
     );
@@ -73,14 +88,15 @@ export class InvitationRepository {
     return this.documentToInvitation(updatedInvitation);
   }
 
-  async delete(id: string): Promise<boolean> {
-    const result = await InvitationModel.findByIdAndDelete(id);
+  async delete(id: string, studioId: string): Promise<boolean> {
+    const result = await InvitationModel.findOneAndDelete({ _id: id, studioId });
     return result !== null;
   }
 
   private documentToInvitation(doc: InvitationDocument): Invitation {
     return {
       id: doc._id.toString(),
+      studioId: doc.studioId,
       shootId: doc.shootId,
       clientEmail: doc.clientEmail,
       role: doc.role,

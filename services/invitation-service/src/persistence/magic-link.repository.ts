@@ -21,9 +21,10 @@ export class MagicLinkRepository {
     return magicLink ? this.documentToMagicLink(magicLink) : null;
   }
 
-  async getRecentTokensCount(email: string): Promise<number> {
+  async getRecentTokensCount(email: string, studioId: string): Promise<number> {
     const oneMinuteAgo = new Date(Date.now() - 60 * 1000);
     return MagicLinkModel.countDocuments({
+      studioId,
       clientEmail: email,
       createdAt: { $gte: oneMinuteAgo }
     });
@@ -47,9 +48,9 @@ export class MagicLinkRepository {
     return magicLink ? this.documentToMagicLink(magicLink) : null;
   }
 
-  async deactivatePrevious(clientEmail: string, shootId?: string): Promise<void> {
+  async deactivatePrevious(clientEmail: string, studioId: string, shootId?: string): Promise<void> {
     await MagicLinkModel.updateMany(
-      { clientEmail, shootId: shootId ?? null, isActive: true },
+      { studioId, clientEmail, shootId: shootId ?? null, isActive: true },
       { isActive: false }
     );
   }
@@ -57,6 +58,7 @@ export class MagicLinkRepository {
   private documentToMagicLink(doc: MagicLinkDocument): MagicLink {
     return {
       id: doc._id.toString(),
+      studioId: doc.studioId,
       token: doc.token,
       shootId: doc.shootId,
       clientEmail: doc.clientEmail,

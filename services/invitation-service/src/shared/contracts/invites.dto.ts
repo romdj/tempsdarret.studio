@@ -10,6 +10,7 @@ export type InvitationRole = z.infer<typeof InvitationRoleSchema>;
 
 export const InvitationSchema = z.object({
   id: z.string(),
+  studioId: z.string().min(1),
   shootId: z.string(),
   // The person invited, client or guest
   clientEmail: z.string().email(),
@@ -30,6 +31,7 @@ export type MagicLinkErrorCode = z.infer<typeof MagicLinkErrorCodeSchema>;
 
 export const MagicLinkSchema = z.object({
   id: z.string(),
+  studioId: z.string().min(1),
   token: z.string(),
   shootId: z.string().optional(),
   clientEmail: z.string().email(),
@@ -65,6 +67,7 @@ export const CreateInvitationRequestSchema = z.object({
 export type CreateInvitationRequest = z.infer<typeof CreateInvitationRequestSchema>;
 
 export const CreateMagicLinkRequestSchema = z.object({
+  studioId: z.string().min(1),
   token: z.string(),
   shootId: z.string().optional(),
   clientEmail: z.string().email(),
