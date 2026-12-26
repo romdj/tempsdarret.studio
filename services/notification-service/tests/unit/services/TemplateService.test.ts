@@ -327,7 +327,7 @@ describe('TemplateService', () => {
       const rendered = await templateService.renderTemplate(testTemplate, variables);
       
       expect(rendered.text).toContain('Event date: ');
-      expect(rendered.text).toContain('9/15/2024'); // Formatted date
+      expect(rendered.text).toContain('15 September 2024');
     });
 
     it('should handle conditional rendering with ifEquals', async () => {

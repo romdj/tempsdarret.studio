@@ -95,6 +95,13 @@ This includes web versions of RAW photos. Guests cannot get originals or ZIPs
 or choose favourites. The same person can be the client of one shoot and a guest
 of another.
 
+## Language of the emails
+
+`POST /shoots` and `PATCH /shoots/:id` take `language`: `fr` (when left out) or `en`.
+Every email about a shoot, guests included, is written in its language. The
+photographer's own sign-in email is in French. The texts are in
+`services/notification-service/src/templates/emails.ts`.
+
 ## Emails that did not go out (studio)
 
 Every email is saved before it is sent. When the provider is down, or our API key

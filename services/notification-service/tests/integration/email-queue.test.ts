@@ -37,12 +37,12 @@ describe('Email queue', () => {
     await open();
   };
   const invitation = (id = 'inv_1', link = LINK) => ({
-    eventType: 'invitation.created' as const, invitationId: id, shootId: 's-1', clientEmail: `${id}@example.com`,
+    eventType: 'invitation.created' as const, language: 'en' as const, invitationId: id, shootId: 's-1', clientEmail: `${id}@example.com`,
     shootDetails: { eventName: 'Emma & Louis' }, magicLinkUrl: link,
     expirationDate: new Date(Date.now() + 7 * 24 * HOUR).toISOString(), timestamp: new Date().toISOString()
   });
   const signIn = (link: string) => ({
-    eventType: 'magic.link.requested' as const, email: 'emma@example.com', magicLinkUrl: link,
+    eventType: 'magic.link.requested' as const, language: 'fr' as const, email: 'emma@example.com', magicLinkUrl: link,
     expirationDate: new Date(Date.now() + HOUR).toISOString(), timestamp: new Date().toISOString()
   });
   // In seconds, roughly: vi.waitFor moves the fake clock while it polls

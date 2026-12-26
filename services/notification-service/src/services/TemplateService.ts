@@ -29,9 +29,13 @@ export class TemplateService implements TemplateRepository {
     console.log('📄 Template service initialized with Payload CMS integration');
   }
 
-  async getTemplate(type: TemplateType, channel: NotificationChannel): Promise<NotificationTemplate | null> {
+  async getTemplate(
+    type: TemplateType,
+    channel: NotificationChannel,
+    language = 'en'
+  ): Promise<NotificationTemplate | null> {
     try {
-      const template = await this.payloadClient.getTemplate(type, channel);
+      const template = await this.payloadClient.getTemplate(type, channel, language);
       return template;
     } catch (error) {
       console.error(`Failed to get template ${type}/${channel}:`, error);
@@ -125,6 +129,7 @@ export class TemplateService implements TemplateRepository {
     }
 
     // Add utility variables
+    prepared.language = template.language;
     prepared.currentDate = new Date().toLocaleDateString();
     prepared.currentYear = new Date().getFullYear();
     prepared.currentTime = new Date().toLocaleTimeString();
@@ -143,10 +148,12 @@ export class TemplateService implements TemplateRepository {
   }
 
   private registerHandlebarsHelpers(): void {
-    // Date formatting helper
-    Handlebars.registerHelper('formatDate', (date: string | Date) => {
-      const d = typeof date === 'string' ? new Date(date) : date;
-      return d.toLocaleDateString();
+    // Written out, in the language of the template: 03/01 is not the same day everywhere
+    Handlebars.registerHelper('formatDate', (date: string | Date, options: Handlebars.HelperOptions) => {
+      const { language } = (options.data as { root: { language?: string } }).root;
+      return new Date(date).toLocaleDateString(language === 'fr' ? 'fr-CH' : 'en-GB', {
+        day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Europe/Zurich'
+      });
     });
 
     // Conditional helper

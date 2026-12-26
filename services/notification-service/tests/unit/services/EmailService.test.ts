@@ -35,6 +35,7 @@ describe('EmailService', () => {
   const params = {
     recipientEmail: 'client@example.com',
     recipientName: 'Jane',
+    language: 'fr' as const,
     variables: { clientName: 'Jane', eventName: 'Wedding', magicLinkUrl: 'https://app/auth/magic-link/tok' },
     shootId: 'shoot_1',
     invitationId: 'inv_1',
@@ -53,7 +54,7 @@ describe('EmailService', () => {
   it('renders the template and puts the email in the queue', async () => {
     await service.queueEmail('magic-link', params);
 
-    expect(templateService.getTemplate).toHaveBeenCalledWith('magic-link', 'email');
+    expect(templateService.getTemplate).toHaveBeenCalledWith('magic-link', 'email', 'fr');
     expect(add).toHaveBeenCalledExactlyOnceWith(
       expect.objectContaining({
         templateType: 'magic-link',
@@ -69,7 +70,7 @@ describe('EmailService', () => {
     templateService.getTemplate.mockResolvedValue(null);
     await service.queueEmail('magic-link', params);
     expect(templateService.renderTemplate).toHaveBeenCalledWith(
-      expect.objectContaining({ id: 'fallback-magic-link' }), params.variables
+      expect.objectContaining({ id: 'built-in-fr-magic-link' }), params.variables
     );
     expect(add).toHaveBeenCalledOnce();
   });
@@ -79,7 +80,7 @@ describe('EmailService', () => {
     templateService.renderTemplate.mockRejectedValueOnce(new Error('Parse error'));
     await service.queueEmail('magic-link', params);
     expect(templateService.renderTemplate).toHaveBeenLastCalledWith(
-      expect.objectContaining({ id: 'fallback-magic-link' }), params.variables
+      expect.objectContaining({ id: 'built-in-fr-magic-link' }), params.variables
     );
     expect(add).toHaveBeenCalledOnce();
   });

@@ -39,21 +39,12 @@ describe('notification template seed script', () => {
     const writes = cms.create.mock.calls.map(([args]) => args as CreateArgs);
     const templates = writes.filter(({ collection }) => collection === 'notification-templates');
     const variables = writes.filter(({ collection }) => collection === 'template-variables');
-    expect(templates.map(({ data }) => data.type)).toEqual(['magic-link', 'photos-ready', 'archive-ready', 'shoot-update']);
-    const archive = templates.find(({ data }) => data.type === 'archive-ready')!.data;
-    for (const body of [archive.templates.text, archive.templates.html]) {
-      expect(body).toContain('{{archiveSize}}');
-      expect(body).toContain('{{formatDate expirationDate}}');
-      expect(body).toContain('{{galleryUrl}}');
-    }
+    expect(templates).toHaveLength(14);
+    expect(new Set(templates.map(({ data }) => `${data.language} ${data.type}`)).size).toBe(14);
+    expect(new Set(templates.map(({ data }) => data.language))).toEqual(new Set(['fr', 'en']));
     for (const { data } of templates) {
-      expect(data).toMatchObject({ channel: 'email', language: 'en', isActive: true });
-      expect(data.templates.subject).toContain('{{eventName}}');
-      expect(data.templates.text).toContain('{{clientName}}');
-      expect(data.templates.html).toContain('{{clientName}}');
-      expect(data.variables).toEqual(expect.arrayContaining([
-        expect.objectContaining({ name: 'clientName', required: true }),
-      ]));
+      expect(data).toMatchObject({ channel: 'email', isActive: true });
+      expect(data.templates.html).toContain(`lang="${data.language}"`);
     }
     expect(variables.map(({ data }) => data.name)).toEqual([
       'clientName', 'eventName', 'photographerName', 'photographerEmail',

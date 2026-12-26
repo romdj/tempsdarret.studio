@@ -8,10 +8,15 @@
  */
 
 import { z } from 'zod';
+import { LanguageSchema } from '@tempsdarret/shared/schemas/shoot.schema';
+
+// Events published before shoots had a language carry none
+const language = LanguageSchema.catch('fr');
 
 // Events the notification service CONSUMES (triggers for sending emails)
 export const invitationCreatedEventSchema = z.object({
   eventType: z.literal('invitation.created'),
+  language,
   invitationId: z.string(),
   shootId: z.string(),
   clientEmail: z.string(),
@@ -34,6 +39,7 @@ export type InvitationCreatedEvent = z.infer<typeof invitationCreatedEventSchema
 // The photos are online (published by the invitation service, with a fresh link)
 export const galleryReadyEventSchema = z.object({
   eventType: z.literal('gallery.ready'),
+  language,
   shootId: z.string(),
   clientEmail: z.string(),
   eventName: z.string(),
@@ -46,6 +52,7 @@ export type GalleryReadyEvent = z.infer<typeof galleryReadyEventSchema>;
 
 export const archiveReadyEventSchema = z.object({
   eventType: z.literal('archive.ready'),
+  language,
   archiveId: z.string(),
   shootId: z.string(),
   shootTitle: z.string().optional(),
@@ -58,6 +65,7 @@ export type ArchiveReadyEvent = z.infer<typeof archiveReadyEventSchema>;
 // A client shares their gallery with family or a friend
 export const guestInvitedEventSchema = z.object({
   eventType: z.literal('guest.invited'),
+  language,
   invitationId: z.string(),
   shootId: z.string(),
   shootTitle: z.string().optional(),
@@ -72,6 +80,7 @@ export type GuestInvitedEvent = z.infer<typeof guestInvitedEventSchema>;
 // Someone asked for a new link; no shoot when it is the photographer signing in
 export const magicLinkRequestedEventSchema = z.object({
   eventType: z.literal('magic.link.requested'),
+  language,
   email: z.string(),
   shootId: z.string().optional(),
   shootTitle: z.string().optional(),
@@ -83,6 +92,7 @@ export type MagicLinkRequestedEvent = z.infer<typeof magicLinkRequestedEventSche
 
 export const shootUpdatedEventSchema = z.object({
   eventType: z.literal('shoot.updated'),
+  language,
   shootId: z.string(),
   clientEmail: z.string(),
   clientName: z.string().optional(),
@@ -98,6 +108,7 @@ export type ShootUpdatedEvent = z.infer<typeof shootUpdatedEventSchema>;
 
 export const magicLinkExpiringEventSchema = z.object({
   eventType: z.literal('magic.link.expiring'),
+  language,
   invitationId: z.string(),
   shootId: z.string(),
   clientEmail: z.string(),

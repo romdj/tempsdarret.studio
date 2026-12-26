@@ -15,10 +15,17 @@ import {
   ShootUpdatedEvent,
   MagicLinkExpiringEvent
 } from '../shared/contracts/notifications.events.js';
+import type { Language } from '@tempsdarret/shared/schemas/shoot.schema';
 import { appConfig } from '../config/app.config.js';
 import { EmailService } from '../services/EmailService.js';
 
-const STUDIO_NAME = 'Temps D’arrêt';
+const STUDIO_NAME = 'Temps d’Arrêt';
+
+function formatSize(bytes: number, language: Language): string {
+  const mb = bytes / 1024 ** 2;
+  const [size, unit] = mb >= 1024 ? [Number((mb / 1024).toFixed(1)), 'G'] : [Math.ceil(mb), 'M'];
+  return language === 'fr' ? `${size.toLocaleString('fr')}\u00a0${unit}o` : `${size} ${unit}B`;
+}
 
 export class NotificationEventHandler {
   constructor(private readonly emailService: EmailService) {}
@@ -31,9 +38,10 @@ export class NotificationEventHandler {
   async handleInvitationCreated(event: InvitationCreatedEvent): Promise<void> {
     await this.emailService.queueEmail('magic-link', {
       recipientEmail: event.clientEmail,
+      language: event.language,
       recipientName: event.clientName,
       variables: {
-        clientName: event.clientName ?? 'Valued Client',
+        clientName: event.clientName,
         eventName: event.shootDetails.eventName,
         magicLinkUrl: event.magicLinkUrl,
         expirationDate: event.expirationDate,
@@ -52,11 +60,12 @@ export class NotificationEventHandler {
   async handleGalleryReady(event: GalleryReadyEvent): Promise<void> {
     await this.emailService.queueEmail('photos-ready', {
       recipientEmail: event.clientEmail,
+      language: event.language,
       variables: {
-        clientName: 'Valued Client',
         eventName: event.eventName,
         totalPhotoCount: event.totalPhotoCount,
         galleryUrl: event.galleryUrl,
+        expirationDate: event.expirationDate,
         photographerName: STUDIO_NAME
       },
       shootId: event.shootId,
@@ -69,15 +78,14 @@ export class NotificationEventHandler {
     const shootId = encodeURIComponent(event.shootId);
     const archiveId = encodeURIComponent(event.archiveId);
     const galleryUrl = `${appConfig.appBaseUrl}/galleries/${shootId}?zip=${archiveId}`;
-    const mb = event.finalSize / 1024 ** 2;
-    const archiveSize = mb >= 1024 ? `${Number((mb / 1024).toFixed(1))} GB` : `${Math.ceil(mb)} MB`;
+    const archiveSize = formatSize(event.finalSize, event.language);
 
     for (const recipientEmail of event.requestedBy) {
       await this.emailService.queueEmail('archive-ready', {
         recipientEmail,
+        language: event.language,
         variables: {
-          clientName: 'Valued Client',
-          eventName: event.shootTitle ?? 'your gallery',
+            eventName: event.shootTitle ?? STUDIO_NAME,
           archiveSize,
           expirationDate: event.expiresAt,
           galleryUrl
@@ -92,6 +100,7 @@ export class NotificationEventHandler {
   async handleGuestInvited(event: GuestInvitedEvent): Promise<void> {
     await this.emailService.queueEmail('guest-invitation', {
       recipientEmail: event.guestEmail,
+      language: event.language,
       variables: {
         invitedBy: event.invitedBy,
         eventName: event.shootTitle ?? STUDIO_NAME,
@@ -107,8 +116,8 @@ export class NotificationEventHandler {
   async handleMagicLinkRequested(event: MagicLinkRequestedEvent): Promise<void> {
     await this.emailService.queueEmail('magic-link', {
       recipientEmail: event.email,
+      language: event.language,
       variables: {
-        clientName: 'Valued Client',
         eventName: event.shootTitle ?? STUDIO_NAME,
         magicLinkUrl: event.magicLinkUrl,
         expirationDate: event.expirationDate,
@@ -123,14 +132,15 @@ export class NotificationEventHandler {
   async handleShootUpdated(event: ShootUpdatedEvent): Promise<void> {
     await this.emailService.queueEmail('shoot-update', {
       recipientEmail: event.clientEmail,
+      language: event.language,
       recipientName: event.clientName,
       variables: {
-        clientName: event.clientName ?? 'Valued Client',
+        clientName: event.clientName,
         eventName: event.updateDetails.eventName,
         updateMessage: event.updateDetails.updateMessage,
         projectUrl: event.projectUrl,
         photographerName: event.updateDetails.photographerName,
-        updateDate: new Date().toLocaleDateString()
+        updateDate: new Date().toISOString()
       },
       shootId: event.shootId,
       uniqueBy: `${event.shootId} ${event.timestamp}`
@@ -140,13 +150,14 @@ export class NotificationEventHandler {
   async handleMagicLinkExpiring(event: MagicLinkExpiringEvent): Promise<void> {
     await this.emailService.queueEmail('reminder', {
       recipientEmail: event.clientEmail,
+      language: event.language,
       recipientName: event.clientName,
       variables: {
-        clientName: event.clientName ?? 'Valued Client',
-        eventName: `Shoot ${event.shootId}`,
+        clientName: event.clientName,
+        eventName: STUDIO_NAME,
         expirationDate: event.expirationDate,
         magicLinkUrl: event.magicLinkUrl,
-        photographerName: 'Your Photographer'
+        photographerName: STUDIO_NAME
       },
       shootId: event.shootId,
       uniqueBy: event.magicLinkUrl,

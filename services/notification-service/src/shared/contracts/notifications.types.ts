@@ -166,7 +166,7 @@ export interface SendResult {
 
 // Template repository interface
 export interface TemplateRepository {
-  getTemplate(type: TemplateType, channel: NotificationChannel): Promise<NotificationTemplate | null>;
+  getTemplate(type: TemplateType, channel: NotificationChannel, language?: string): Promise<NotificationTemplate | null>;
   renderTemplate(template: NotificationTemplate, variables: Record<string, unknown>): Promise<RenderedTemplate>;
   getAllTemplates(channel?: NotificationChannel): Promise<NotificationTemplate[]>;
 }

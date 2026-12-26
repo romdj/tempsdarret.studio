@@ -274,8 +274,16 @@ describe('E2E: shoot → email → gallery → favourite → download', () => {
     // Someone else cannot see any of it
     const other = `noah+${RUN}@example.com`;
     await call('shoot', 'POST', '/shoots', studio.accessToken, {
-      title: 'Noah', clientEmail: other, photographerId: 'romain'
+      title: 'Noah', clientEmail: other, photographerId: 'romain', language: 'en'
     });
+    await emailedToken('invitation.created', 'magicLinkUrl', other);
+    const languageOf = (to: string): string[] => [...new Set(events
+      .map((e) => e.data ?? e)
+      .filter((e) => [e.clientEmail, e.guestEmail, ...(e.requestedBy ?? [])].includes(to) && e.eventType !== 'guest.removed' && 'language' in e)
+      .map((e) => e.language as string))];
+    expect(languageOf(emma)).toEqual(['fr']);
+    expect(languageOf(aunt)).toEqual(['fr']);
+    expect(languageOf(other)).toEqual(['en']);
     const stranger = await signIn(await emailedToken('invitation.created', 'magicLinkUrl', other));
     expect((await call('shoot', 'GET', `/shoots/${shootId}/gallery`, stranger.accessToken)).status).toBe(404);
     expect((await call('file', 'GET', `/files/${photos[0].id}/download`, stranger.accessToken)).status).toBe(404);
