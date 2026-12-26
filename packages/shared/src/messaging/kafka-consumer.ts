@@ -1,4 +1,5 @@
 import { Kafka, Consumer } from 'kafkajs';
+import { reportFailure } from './kafka.js';
 import { ZodError } from 'zod';
 
 export type EventHandler = (event: Record<string, unknown>) => Promise<void>;
@@ -53,13 +54,12 @@ export async function dispatchOrSkip(
   }
 }
 
-/**
- * Thin Kafka consumer runtime: subscribes to topics and dispatches each
- * message to the matching event handler. Mirrors the service-local messaging
- * pattern of the reference shoot-service EventPublisher.
- */
 export class KafkaConsumer {
   private readonly consumer: Consumer;
+  private topics: string[] = [];
+  private stopped = true;
+  private retry?: ReturnType<typeof setTimeout>;
+  private starting?: Promise<void>;
 
   constructor(
     kafka: Kafka,
@@ -67,19 +67,54 @@ export class KafkaConsumer {
     private readonly handlers: Record<string, EventHandler>
   ) {
     this.consumer = kafka.consumer({ groupId });
-  }
-
-  async start(topics: string[]): Promise<void> {
-    await this.consumer.connect();
-    await this.consumer.subscribe({ topics, fromBeginning: false });
-    await this.consumer.run({
-      eachMessage: async ({ message }) => {
-        await dispatchOrSkip(message.value, this.handlers);
+    this.consumer.on(this.consumer.events.CRASH, ({ payload }) => {
+      if (!payload.restart) {
+        this.scheduleRetry(payload.error);
       }
     });
   }
 
+  async start(topics: string[]): Promise<void> {
+    this.topics = topics;
+    this.stopped = false;
+    this.starting = this.consume();
+  }
+
+  private async consume(): Promise<void> {
+    try {
+      await this.consumer.connect();
+      if (this.stopped) {
+        return;
+      }
+      await this.consumer.subscribe({ topics: this.topics, fromBeginning: true });
+      if (!this.stopped) {
+        await this.consumer.run({
+          eachMessage: async ({ message }) => {
+            await dispatchOrSkip(message.value, this.handlers);
+          }
+        });
+      }
+    } catch (error) {
+      this.scheduleRetry(error);
+    }
+  }
+
+  private scheduleRetry(error: unknown): void {
+    if (this.stopped || this.retry) {
+      return;
+    }
+    reportFailure(error);
+    this.retry = setTimeout(() => {
+      this.retry = undefined;
+      this.starting = this.consume();
+    }, 1000);
+  }
+
   async stop(): Promise<void> {
+    this.stopped = true;
+    clearTimeout(this.retry);
+    this.retry = undefined;
+    await this.starting;
     await this.consumer.disconnect();
   }
 }
