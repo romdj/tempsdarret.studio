@@ -101,6 +101,10 @@ describe('File upload over HTTP', () => {
       ]);
       expect(mine[1]?.event['data']).toMatchObject({
         shootId: 'shoot-1',
+        filename: expect.any(String),
+        fileType: 'jpeg',
+        width: 60,
+        height: 40,
         processingStatus: 'completed'
       });
     });

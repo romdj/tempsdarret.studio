@@ -24,7 +24,9 @@ describe('ShootService', () => {
   beforeEach(() => {
     shootService = new ShootService(
       mockShootRepository as any,
-      mockShootCreatedPublisher as any
+      mockShootCreatedPublisher as any,
+      { publish: vi.fn() } as any,
+      { countByShoot: vi.fn() } as any
     );
     vi.clearAllMocks();
   });

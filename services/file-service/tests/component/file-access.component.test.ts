@@ -1,6 +1,7 @@
 import { describe, it, expect, beforeAll, afterAll, beforeEach } from 'vitest';
 import type { FastifyInstance } from 'fastify';
 import mongoose from 'mongoose';
+import { markDelivered } from '../../src/persistence/delivered-shoots.js';
 import { authHeaders } from '@tempsdarret/shared/auth/testing';
 
 /** What a signed-in client can and cannot reach. */
@@ -16,6 +17,8 @@ describe('File access', () => {
   afterAll(async () => { await app?.close(); });
 
   beforeEach(async () => {
+    await markDelivered('shoot-1');
+    await markDelivered('shoot-2');
     const file = (id: string, shootId: string, extra = {}) => ({
       _id: id, shootId, filename: `${id}.jpg`, type: 'jpeg', size: 1, mimeType: 'image/jpeg',
       storagePath: `${id}.jpg`, processingStatus: 'completed', photographerOnly: false, ...extra
@@ -47,6 +50,14 @@ describe('File access', () => {
   it('shows a client the photos of their shoot, without editing files', async () => {
     const res = await asClient('/files?shootId=shoot-1');
     expect(res.json().data.map((file: { id: string }) => file.id)).toEqual(['mine']);
+  });
+
+  it('keeps everything hidden until the shoot is delivered', async () => {
+    await mongoose.model('DeliveredShoot').deleteMany({});
+    expect((await asClient('/files?shootId=shoot-1')).statusCode).toBe(403);
+    expect((await asClient('/files/mine/download')).statusCode).toBe(404);
+    const archive = await asClient('/files/archives', 'POST', { shootId: 'shoot-1', type: 'jpeg' });
+    expect(archive.statusCode).toBe(403);
   });
 
   it('refuses a list that is not limited to one of their shoots', async () => {

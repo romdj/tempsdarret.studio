@@ -44,11 +44,10 @@ export interface ShootCompletedData {
 
 export interface ShootDeliveredData {
   shootId: string;
+  title: string;
   clientEmail: string;
+  totalPhotos: number;
   deliveredAt: string;
-  deliveryMethod: 'gallery_link' | 'download_archive' | 'physical_media';
-  archiveSize?: number;
-  expiresAt?: string;
 }
 
 // Complete event payload types matching AsyncAPI definitions

@@ -5,6 +5,7 @@
 
 import { FastifyRequest, FastifyReply } from 'fastify';
 import { canAccessShoot, sessionOf, type Session } from '@tempsdarret/shared/auth';
+import { isDelivered } from '../persistence/delivered-shoots.js';
 import { FileService } from '../services/FileService.js';
 import { ArchiveService } from '../services/ArchiveService.js';
 import {
@@ -32,15 +33,20 @@ export interface FileUploadMultipart {
 const isResolution = (value: string): value is Resolution =>
   value === 'original' || VARIANT_RESOLUTIONS.some((resolution) => resolution === value);
 
-// Editing files (sidecars, Photoshop projects) stay with the photographer
-const canAccessFile = (session: Session, file: FileModel): boolean =>
+// Clients see a shoot once it is delivered, not while photos are being sorted
+const canSeeShoot = async (session: Session, shootId: string): Promise<boolean> =>
   session.role === 'photographer' ||
-  (canAccessShoot(session, file.shootId) && !file.photographerOnly);
+  (canAccessShoot(session, shootId) && await isDelivered(shootId));
+
+// Editing files (sidecars, Photoshop projects) stay with the photographer
+const canAccessFile = async (session: Session, file: FileModel): Promise<boolean> =>
+  session.role === 'photographer' ||
+  (!file.photographerOnly && await canSeeShoot(session, file.shootId));
 
 // A photographer's archive may hold editing files, so clients cannot fetch it
-const canAccessArchive = (session: Session, archive: ArchiveModel): boolean =>
+const canAccessArchive = async (session: Session, archive: ArchiveModel): Promise<boolean> =>
   session.role === 'photographer' ||
-  (canAccessShoot(session, archive.shootId) && !archive.includesPhotographerOnly);
+  (!archive.includesPhotographerOnly && await canSeeShoot(session, archive.shootId));
 
 export class FileHandlers {
   constructor(
@@ -103,7 +109,7 @@ export class FileHandlers {
     try {
       const session = sessionOf(request);
       const isClient = session.role === 'client';
-      if (isClient && !canAccessShoot(session, request.query.shootId ?? '')) {
+      if (isClient && !await canSeeShoot(session, request.query.shootId ?? '')) {
         reply.code(403);
         return {
           success: false,
@@ -141,7 +147,7 @@ export class FileHandlers {
       const { fileId } = request.params;
       const file = await this.fileService.getFileById(fileId);
 
-      if (!file || !canAccessFile(sessionOf(request), file)) {
+      if (!file || !await canAccessFile(sessionOf(request), file)) {
         reply.code(404);
         return {
           success: false,
@@ -192,7 +198,7 @@ export class FileHandlers {
       }
       const file = await this.fileService.getFileById(fileId);
 
-      if (!file || !canAccessFile(sessionOf(request), file)) {
+      if (!file || !await canAccessFile(sessionOf(request), file)) {
         reply.code(404).send({
           success: false,
           error: {
@@ -302,7 +308,7 @@ export class FileHandlers {
     try {
       const { shootId, type, fileIds } = request.body;
       const session = sessionOf(request);
-      if (!canAccessShoot(session, shootId)) {
+      if (!await canSeeShoot(session, shootId)) {
         reply.code(403);
         return {
           success: false,
@@ -344,7 +350,7 @@ export class FileHandlers {
       const { archiveId } = request.params;
       const archive = await this.archiveService.getArchiveById(archiveId);
 
-      if (!archive || !canAccessArchive(sessionOf(request), archive)) {
+      if (!archive || !await canAccessArchive(sessionOf(request), archive)) {
         reply.code(404);
         return {
           success: false,
@@ -383,7 +389,7 @@ export class FileHandlers {
       const { archiveId } = request.params;
       const archive = await this.archiveService.getArchiveById(archiveId);
 
-      if (archive?.status !== 'completed' || !canAccessArchive(sessionOf(request), archive)) {
+      if (archive?.status !== 'completed' || !await canAccessArchive(sessionOf(request), archive)) {
         reply.code(404).send({
           success: false,
           error: {

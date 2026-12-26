@@ -316,7 +316,8 @@ export class FileService {
     file: FileModel,
     status: Extract<ProcessingStatus, 'completed' | 'failed'>,
     details: Record<string, unknown>,
-    thumbnailUrl?: string
+    thumbnailUrl?: string,
+    display?: { width: number; height: number }
   ): Promise<void> {
     await this.fileModel.updateOne(
       { _id: file.id },
@@ -326,6 +327,9 @@ export class FileService {
     await this.eventEmitter.emitFileProcessed({
       fileId: file.id,
       shootId: file.shootId,
+      filename: file.filename,
+      fileType: file.type,
+      ...display,
       processingStatus: status,
       processingDetails: details,
       processedAt: new Date().toISOString(),
@@ -412,7 +416,7 @@ export class FileService {
       const thumbnailUrl = metadata.processing?.variants.includes('thumb')
         ? `/files/${file.id}/download?resolution=thumb`
         : undefined;
-      await this.finishProcessing(file, 'completed', { ...metadata }, thumbnailUrl);
+      await this.finishProcessing(file, 'completed', { ...metadata }, thumbnailUrl, metadata.processing?.display);
     } catch (error) {
       // eslint-disable-next-line no-console
       console.error(`Processing failed for file ${file.id}:`, error);

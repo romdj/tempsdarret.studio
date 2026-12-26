@@ -2,6 +2,8 @@ import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { ShootService } from '../../src/services/shoot.service';
 import { ShootRepository } from '../../src/persistence/shoot.repository';
 import { ShootCreatedPublisher } from '../../src/events/publishers/shoot-created.publisher';
+import { ShootDeliveredPublisher } from '../../src/events/publishers/shoot-delivered.publisher';
+import { PhotoRepository } from '../../src/persistence/photo.repository';
 import { CreateShootRequest } from '@tempsdarret/shared/schemas/shoot.schema';
 
 // Mock event publisher for integration tests
@@ -18,7 +20,9 @@ describe('Shoot Service Integration Tests', () => {
     vi.clearAllMocks();
     shootService = new ShootService(
       new ShootRepository(),
-      new ShootCreatedPublisher(mockEventPublisher)
+      new ShootCreatedPublisher(mockEventPublisher),
+      new ShootDeliveredPublisher(mockEventPublisher),
+      new PhotoRepository()
     );
   });
 

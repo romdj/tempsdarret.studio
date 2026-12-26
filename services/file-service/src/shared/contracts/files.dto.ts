@@ -69,6 +69,8 @@ export interface FileMetadataDTO {
   };
   processing?: {
     variants: VariantResolution[];
+    /** Upright dimensions of the largest web version */
+    display?: { width: number; height: number };
     metadataExtracted: boolean;
     processingTime: number;
     processingErrors?: string[];

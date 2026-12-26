@@ -38,7 +38,7 @@ export class ProcessingService {
     const startTime = Date.now();
     const isImage = file.type === 'jpeg' || file.type === 'png';
 
-    const variants = isImage ? await this.generateVariants(file) : [];
+    const display = isImage ? await this.generateVariants(file) : undefined;
     const extracted = isImage && this.config.enableMetadataExtraction
       ? await this.extractMetadata(file.storagePath)
       : {};
@@ -46,7 +46,8 @@ export class ProcessingService {
     return {
       ...extracted,
       processing: {
-        variants,
+        variants: display ? [...VARIANT_RESOLUTIONS] : [],
+        ...(display && { display }),
         metadataExtracted: extracted.technical !== undefined,
         processingTime: Date.now() - startTime,
       },
@@ -54,9 +55,11 @@ export class ProcessingService {
   }
 
   /**
-   * Write every web size next to the original, upright and never enlarged
+   * Write every web size next to the original, upright and never enlarged.
+   * Returns the dimensions of the largest one, so a page can reserve its space.
    */
-  private async generateVariants(file: FileModel): Promise<VariantResolution[]> {
+  private async generateVariants(file: FileModel): Promise<{ width: number; height: number }> {
+    const display = { width: 0, height: 0 };
     const inputPath = this.storageService.resolvePath(file.storagePath);
 
     for (const resolution of VARIANT_RESOLUTIONS) {
@@ -65,14 +68,17 @@ export class ProcessingService {
         this.storageService.variantPath(file.id, resolution)
       );
       await fs.mkdir(path.dirname(outputPath), { recursive: true });
-      await sharp(inputPath)
+      const { width, height } = await sharp(inputPath)
         .rotate() // apply the camera's orientation flag before it is dropped
         .resize(size, size, { fit: 'inside', withoutEnlargement: true })
         .jpeg({ quality, progressive: true })
         .toFile(outputPath);
+      if (width > display.width) {
+        Object.assign(display, { width, height });
+      }
     }
 
-    return [...VARIANT_RESOLUTIONS];
+    return display;
   }
 
   /**
