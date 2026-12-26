@@ -2,7 +2,6 @@ import { describe, it, expect, beforeEach, vi } from 'vitest';
 import type { MockedObject } from 'vitest';
 import { EmailService } from '../../../src/services/EmailService.js';
 import { TemplateService } from '../../../src/services/TemplateService.js';
-import { EmailRepository } from '../../../src/services/repositories/EmailRepository.js';
 import type {
   NotificationTemplate,
   RenderedTemplate
@@ -31,68 +30,57 @@ const rendered: RenderedTemplate = {
 
 describe('EmailService', () => {
   let templateService: MockedObject<TemplateService>;
-  let emailRepository: MockedObject<EmailRepository>;
+  const add = vi.fn();
   let service: EmailService;
+  const params = {
+    recipientEmail: 'client@example.com',
+    recipientName: 'Jane',
+    variables: { clientName: 'Jane', eventName: 'Wedding', magicLinkUrl: 'https://app/auth/magic-link/tok' },
+    shootId: 'shoot_1',
+    invitationId: 'inv_1',
+    uniqueBy: 'https://app/auth/magic-link/tok'
+  };
 
   beforeEach(() => {
+    add.mockReset();
     templateService = {
-      getTemplate: vi.fn(),
+      getTemplate: vi.fn().mockResolvedValue(template),
       renderTemplate: vi.fn().mockResolvedValue(rendered)
     } as unknown as MockedObject<TemplateService>;
-
-    emailRepository = {
-      send: vi.fn().mockResolvedValue({ success: true, messageId: 'msg_1' })
-    } as unknown as MockedObject<EmailRepository>;
-
-    service = new EmailService(templateService, emailRepository);
+    service = new EmailService(templateService, { add });
   });
 
-  it('renders the magic-link template and sends it via the repository', async () => {
-    templateService.getTemplate.mockResolvedValue(template);
-
-    const result = await service.sendMagicLinkEmail({
-      recipientEmail: 'client@example.com',
-      recipientName: 'Jane',
-      variables: {
-        clientName: 'Jane',
-        eventName: 'Wedding',
-        magicLinkUrl: 'https://app/auth/magic-link/tok'
-      },
-      shootId: 'shoot_1',
-      correlationId: 'inv_1'
-    });
+  it('renders the template and puts the email in the queue', async () => {
+    await service.queueEmail('magic-link', params);
 
     expect(templateService.getTemplate).toHaveBeenCalledWith('magic-link', 'email');
-    expect(emailRepository.send).toHaveBeenCalledWith(
+    expect(add).toHaveBeenCalledExactlyOnceWith(
       expect.objectContaining({
         templateType: 'magic-link',
-        recipient: expect.objectContaining({ email: 'client@example.com', name: 'Jane' }),
-        content: expect.objectContaining({
-          subject: 'Access Wedding',
-          message: 'Hi Jane',
-          html: '<p>https://app/auth/magic-link/tok</p>'
-        }),
+        recipient: { email: 'client@example.com', name: 'Jane' },
+        content: { subject: 'Access Wedding', message: 'Hi Jane', html: '<p>https://app/auth/magic-link/tok</p>' },
         metadata: expect.objectContaining({ shootId: 'shoot_1', correlationId: 'inv_1' })
-      })
+      }),
+      expect.objectContaining({ uniqueBy: params.uniqueBy, invitationId: 'inv_1' })
     );
-    expect(result.success).toBe(true);
   });
 
-  it('falls back to a built-in template when the CMS has none (so email still sends)', async () => {
+  it('uses the built-in template when the CMS has none', async () => {
     templateService.getTemplate.mockResolvedValue(null);
+    await service.queueEmail('magic-link', params);
+    expect(templateService.renderTemplate).toHaveBeenCalledWith(
+      expect.objectContaining({ id: 'fallback-magic-link' }), params.variables
+    );
+    expect(add).toHaveBeenCalledOnce();
+  });
 
-    const result = await service.sendMagicLinkEmail({
-      recipientEmail: 'client@example.com',
-      variables: {
-        clientName: 'Jane',
-        eventName: 'Wedding',
-        magicLinkUrl: 'https://app/auth/magic-link/tok'
-      }
-    });
-
-    // A fallback template is still rendered and sent
-    expect(templateService.renderTemplate).toHaveBeenCalled();
-    expect(emailRepository.send).toHaveBeenCalled();
-    expect(result.success).toBe(true);
+  it('uses the built-in template when the one in the CMS is broken', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    templateService.renderTemplate.mockRejectedValueOnce(new Error('Parse error'));
+    await service.queueEmail('magic-link', params);
+    expect(templateService.renderTemplate).toHaveBeenLastCalledWith(
+      expect.objectContaining({ id: 'fallback-magic-link' }), params.variables
+    );
+    expect(add).toHaveBeenCalledOnce();
   });
 });

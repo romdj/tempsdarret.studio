@@ -1,10 +1,9 @@
 /**
  * Notification Service entrypoint.
  *
- * Consumes invitation/shoot events and sends the corresponding emails via
- * Resend, then publishes delivery events (e.g. invitation.sent). Kafka plumbing
- * uses the shared KafkaConsumer/OutboxPublisher; business logic lives in
- * NotificationEventHandler.
+ * Consumes invitation/shoot events, saves the corresponding emails, and sends
+ * them via Resend (EmailQueue). A small HTTP API shows the photographer which
+ * emails did not go out. Business logic lives in NotificationEventHandler.
  */
 
 import { fileURLToPath } from 'node:url';
@@ -13,7 +12,9 @@ import { createKafka, KafkaEventPublisher, OutboxPublisher, KafkaConsumer, type 
 import { appConfig } from './config/app.config.js';
 import { TemplateService } from './services/TemplateService.js';
 import { EmailRepository } from './services/repositories/EmailRepository.js';
+import { EmailQueue } from './services/EmailQueue.js';
 import { EmailService } from './services/EmailService.js';
+import { createServer } from './server.js';
 import { NotificationEventHandler } from './events/NotificationEventHandler.js';
 import {
   invitationCreatedEventSchema,
@@ -27,7 +28,7 @@ import {
 
 /**
  * Boots the notification-service: connects Kafka + Mongo and wires the
- * invitation/shoot event consumer (no HTTP listener). Returns a `stop` handle
+ * event consumer, the email queue and the HTTP API. Returns a `stop` handle
  * for tests. Does NOT disconnect mongoose — the caller owns that, since
  * multiple in-process services share the connection.
  */
@@ -39,11 +40,11 @@ export async function startService(): Promise<{ stop: () => Promise<void> }> {
   await eventPublisher.connect();
 
   const templateService = new TemplateService();
-  const emailRepository = new EmailRepository(appConfig.resend);
-  const emailService = new EmailService(templateService, emailRepository);
-  const handler = new NotificationEventHandler(emailService, eventPublisher);
+  const emails = new EmailQueue(new EmailRepository(appConfig.resend), eventPublisher);
+  await emails.start();
+  const handler = new NotificationEventHandler(new EmailService(templateService, emails));
 
-  // Consume invitation/shoot events → send email + publish delivery events.
+  // Consume invitation/shoot events → save the email to send.
   const handlers: Record<string, EventHandler> = {
     'invitation.created': (event) => handler.handleInvitationCreated(invitationCreatedEventSchema.parse(event)),
     'gallery.ready': (event) => handler.handleGalleryReady(galleryReadyEventSchema.parse(event)),
@@ -56,12 +57,17 @@ export async function startService(): Promise<{ stop: () => Promise<void> }> {
   const consumer = new KafkaConsumer(kafka, appConfig.serviceName, handlers);
   await consumer.start(['invitations', 'shoots', 'magic-links', 'archives']);
 
+  const app = createServer(emails);
+  await app.listen({ port: appConfig.port, host: appConfig.host });
+
   // eslint-disable-next-line no-console
-  console.log(`${appConfig.serviceName} started`);
+  console.log(`${appConfig.serviceName} running on http://${appConfig.host}:${appConfig.port}`);
 
   return {
     stop: async (): Promise<void> => {
       await consumer.stop();
+      await app.close();
+      await emails.stop();
       await eventPublisher.disconnect();
     }
   };

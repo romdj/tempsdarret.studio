@@ -156,6 +156,7 @@ export interface NotificationRepository {
 export interface SendResult {
   success: boolean;
   messageId?: string; // Provider's message ID
+  simulated?: boolean; // No provider is set up: nothing was sent
   error?: {
     code: string;
     message: string;

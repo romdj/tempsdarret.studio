@@ -18,11 +18,38 @@ export interface ResendConfig {
   defaultFromName: string;
 }
 
+const SEND_TIMEOUT = 10_000;
+
+/** The Resend client waits forever, which would hold up every other email. */
+async function withTimeout<T>(sending: Promise<T>): Promise<T> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const timeout = new Promise<never>((_, reject) => {
+    timer = setTimeout(
+      () => reject(Object.assign(new Error('No answer from the email provider'), { code: 'ETIMEDOUT' })),
+      SEND_TIMEOUT
+    );
+  });
+  try {
+    return await Promise.race([sending, timeout]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+// What Resend refuses because of the email itself. Anything else (outage, quota,
+// wrong API key, unverified domain) can be put right, so the email is kept.
+const REFUSED_CONTENT = new Set([
+  'invalid_parameter',
+  'missing_required_field',
+  'invalid_attachment',
+  'security_error'
+]);
+
 export class EmailRepository extends BaseNotificationRepository {
   private readonly resend: Resend | null;
   private readonly config: ResendConfig;
   // Dry-run when no real API key is configured (local/test runs): the email is
-  // logged and reported as sent without calling Resend, so the notification
+  // logged and reported as simulated without calling Resend, so the notification
   // flow works end-to-end without a live email account.
   private readonly dryRun: boolean;
 
@@ -32,11 +59,11 @@ export class EmailRepository extends BaseNotificationRepository {
     this.dryRun = !config.apiKey || config.apiKey.trim() === '';
     this.resend = this.dryRun ? null : new Resend(config.apiKey);
 
-    console.log(
-      this.dryRun
-        ? '📧 Email repository initialized in DRY-RUN mode (no RESEND_API_KEY)'
-        : '📧 Email repository initialized with Resend.dev'
-    );
+    if (this.dryRun) {
+      console.warn('📧 RESEND_API_KEY is not set: emails are only simulated, NOBODY RECEIVES THEM');
+    } else {
+      console.log('📧 Email repository initialized with Resend.dev');
+    }
   }
 
   async send(message: NotificationMessage): Promise<SendResult> {
@@ -68,7 +95,7 @@ export class EmailRepository extends BaseNotificationRepository {
       if (message.templateType === 'archive-ready') {
         console.log(message.content.message);
       }
-      return { success: true, messageId: `dry-run-${message.id}` };
+      return { success: true, simulated: true };
     }
 
     try {
@@ -76,8 +103,10 @@ export class EmailRepository extends BaseNotificationRepository {
 
       console.log(`📧 Sending email to ${message.recipient.email} (${message.templateType})`);
 
-      const result = await this.resend.emails.send(emailData);
-      
+      // The key makes Resend ignore an email it already accepted, when its
+      // answer got lost and the email is tried again.
+      const result = await withTimeout(this.resend.emails.send(emailData, { idempotencyKey: message.id }));
+
       if (result.error) {
         return this.handleProviderError(result.error);
       }
@@ -134,6 +163,16 @@ export class EmailRepository extends BaseNotificationRepository {
     // await this.updateMessageStatus(messageId, status, details);
   }
 
+  protected override isRetryableError(error: unknown): boolean {
+    const { name, statusCode, status } = error as { name?: string; statusCode?: number | null; status?: number };
+    const code = statusCode ?? status;
+    // 403 is a validation error about our domain, not about this email
+    if (name === 'validation_error') {
+      return code === 403;
+    }
+    return !(name && REFUSED_CONTENT.has(name)) && code !== 400;
+  }
+
   private prepareEmailData(message: NotificationMessage): CreateEmailOptions {
     const recipientEmail = message.recipient.email;
     if (!recipientEmail) {
@@ -166,18 +205,18 @@ export class EmailRepository extends BaseNotificationRepository {
         'X-Correlation-ID': message.metadata.correlationId ?? '',
       },
       tags,
-      ...(photographerEmail ? { reply_to: photographerEmail } : {}),
+      ...(photographerEmail ? { replyTo: photographerEmail } : {}),
       ...(message.content.attachments?.length
         ? { attachments: message.content.attachments.map(this.convertAttachment) }
         : {}),
     };
   }
 
-  private convertAttachment(attachment: Attachment): { filename: string; content: string | Buffer; content_type: string } {
+  private convertAttachment(attachment: Attachment): { filename: string; content: string | Buffer; contentType: string } {
     return {
       filename: attachment.filename,
       content: attachment.content,
-      content_type: attachment.contentType,
+      contentType: attachment.contentType,
     };
   }
 

@@ -17,22 +17,19 @@ import {
 } from '../shared/contracts/notifications.events.js';
 import { appConfig } from '../config/app.config.js';
 import { EmailService } from '../services/EmailService.js';
-import { EventPublisher } from '@tempsdarret/shared/messaging';
-import { generateId } from '../shared/utils/id.js';
 
-const NOTIFICATIONS_TOPIC = 'notifications';
 const STUDIO_NAME = 'Temps D’arrêt';
 
 export class NotificationEventHandler {
-  constructor(
-    private readonly emailService: EmailService,
-    private readonly eventPublisher: EventPublisher
-  ) {}
+  constructor(private readonly emailService: EmailService) {}
 
-  // Scenario 1: invitation.created → send the magic-link email, then publish
-  // invitation.sent so the invitation flow can be tracked end-to-end.
+  // Each email is unique by its link where it has one: every link is minted once,
+  // so the same event delivered twice carries the same link, and asking for a new
+  // link gives a new email.
+
+  // Scenario 1. The queue publishes invitation.sent once the outcome is known.
   async handleInvitationCreated(event: InvitationCreatedEvent): Promise<void> {
-    const result = await this.emailService.sendMagicLinkEmail({
+    await this.emailService.queueEmail('magic-link', {
       recipientEmail: event.clientEmail,
       recipientName: event.clientName,
       variables: {
@@ -46,25 +43,14 @@ export class NotificationEventHandler {
         eventLocation: event.shootDetails.eventLocation
       },
       shootId: event.shootId,
-      correlationId: event.invitationId
+      uniqueBy: event.magicLinkUrl,
+      linkExpiresAt: event.expirationDate,
+      invitationId: event.invitationId
     });
-
-    await this.eventPublisher.publish(
-      NOTIFICATIONS_TOPIC,
-      {
-        eventType: 'invitation.sent',
-        invitationId: event.invitationId,
-        email: event.clientEmail,
-        shootId: event.shootId,
-        sentAt: new Date().toISOString(),
-        status: result.success ? 'sent' : 'failed'
-      },
-      event.invitationId
-    );
   }
 
   async handleGalleryReady(event: GalleryReadyEvent): Promise<void> {
-    await this.emailService.sendPhotosReadyEmail({
+    await this.emailService.queueEmail('photos-ready', {
       recipientEmail: event.clientEmail,
       variables: {
         clientName: 'Valued Client',
@@ -74,7 +60,8 @@ export class NotificationEventHandler {
         photographerName: STUDIO_NAME
       },
       shootId: event.shootId,
-      correlationId: generateId()
+      uniqueBy: event.galleryUrl,
+      linkExpiresAt: event.expirationDate
     });
   }
 
@@ -86,30 +73,24 @@ export class NotificationEventHandler {
     const archiveSize = mb >= 1024 ? `${Number((mb / 1024).toFixed(1))} GB` : `${Math.ceil(mb)} MB`;
 
     for (const recipientEmail of event.requestedBy) {
-      try {
-        const result = await this.emailService.sendArchiveReadyEmail({
-          recipientEmail,
-          variables: {
-            clientName: 'Valued Client',
-            eventName: event.shootTitle ?? 'your gallery',
-            archiveSize,
-            expirationDate: event.expiresAt,
-            galleryUrl
-          },
-          shootId: event.shootId,
-          correlationId: event.archiveId
-        });
-        if (!result.success) {
-          console.error('ZIP email failed', event.archiveId, result.error);
-        }
-      } catch (error) {
-        console.error('ZIP email failed', event.archiveId, error);
-      }
+      await this.emailService.queueEmail('archive-ready', {
+        recipientEmail,
+        variables: {
+          clientName: 'Valued Client',
+          eventName: event.shootTitle ?? 'your gallery',
+          archiveSize,
+          expirationDate: event.expiresAt,
+          galleryUrl
+        },
+        shootId: event.shootId,
+        uniqueBy: event.archiveId,
+        linkExpiresAt: event.expiresAt
+      });
     }
   }
 
   async handleGuestInvited(event: GuestInvitedEvent): Promise<void> {
-    await this.emailService.sendGuestInvitationEmail({
+    await this.emailService.queueEmail('guest-invitation', {
       recipientEmail: event.guestEmail,
       variables: {
         invitedBy: event.invitedBy,
@@ -118,12 +99,13 @@ export class NotificationEventHandler {
         expirationDate: event.expirationDate
       },
       shootId: event.shootId,
-      correlationId: event.invitationId
+      uniqueBy: event.magicLinkUrl,
+      linkExpiresAt: event.expirationDate
     });
   }
 
   async handleMagicLinkRequested(event: MagicLinkRequestedEvent): Promise<void> {
-    await this.emailService.sendMagicLinkEmail({
+    await this.emailService.queueEmail('magic-link', {
       recipientEmail: event.email,
       variables: {
         clientName: 'Valued Client',
@@ -133,12 +115,13 @@ export class NotificationEventHandler {
         photographerName: STUDIO_NAME
       },
       shootId: event.shootId,
-      correlationId: generateId()
+      uniqueBy: event.magicLinkUrl,
+      linkExpiresAt: event.expirationDate
     });
   }
 
   async handleShootUpdated(event: ShootUpdatedEvent): Promise<void> {
-    await this.emailService.sendShootUpdateEmail({
+    await this.emailService.queueEmail('shoot-update', {
       recipientEmail: event.clientEmail,
       recipientName: event.clientName,
       variables: {
@@ -150,12 +133,12 @@ export class NotificationEventHandler {
         updateDate: new Date().toLocaleDateString()
       },
       shootId: event.shootId,
-      correlationId: generateId()
+      uniqueBy: `${event.shootId} ${event.timestamp}`
     });
   }
 
   async handleMagicLinkExpiring(event: MagicLinkExpiringEvent): Promise<void> {
-    await this.emailService.sendReminderEmail({
+    await this.emailService.queueEmail('reminder', {
       recipientEmail: event.clientEmail,
       recipientName: event.clientName,
       variables: {
@@ -166,7 +149,8 @@ export class NotificationEventHandler {
         photographerName: 'Your Photographer'
       },
       shootId: event.shootId,
-      correlationId: event.invitationId
+      uniqueBy: event.magicLinkUrl,
+      linkExpiresAt: event.expirationDate
     });
   }
 }

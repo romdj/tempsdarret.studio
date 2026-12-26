@@ -1,31 +1,29 @@
 /**
  * Email Service
  *
- * Composes and sends transactional emails in reaction to domain events.
+ * Writes transactional emails in reaction to domain events and puts them in the
+ * queue that sends them (EmailQueue).
  * Templates are sourced from the CMS (via TemplateService); when the CMS has
- * no template for a given type a built-in fallback is used, so email still
- * sends without the CMS being seeded. Rendering + delivery are delegated to
- * TemplateService (Handlebars) and EmailRepository (Resend).
+ * no usable template for a given type a built-in fallback is used, so email
+ * still sends without the CMS being seeded.
  */
 
 import { randomUUID } from 'crypto';
 import { archiveReadyTemplate } from '../payload/archive-ready.js';
 import { TemplateService } from './TemplateService.js';
-import { EmailRepository } from './repositories/EmailRepository.js';
+import type { EmailQueue, QueueOptions } from './EmailQueue.js';
 import {
   NotificationTemplate,
   TemplateType,
   RenderedTemplate,
-  NotificationMessage,
-  SendResult
+  NotificationMessage
 } from '../shared/contracts/notifications.types.js';
 
-export interface SendEmailParams {
+export interface EmailParams extends QueueOptions {
   recipientEmail: string;
   recipientName?: string;
   variables: Record<string, unknown>;
   shootId?: string;
-  correlationId?: string;
 }
 
 const FALLBACK_TEMPLATES: Record<TemplateType, { subject: string; text: string; html: string }> = {
@@ -65,42 +63,30 @@ const FALLBACK_TEMPLATES: Record<TemplateType, { subject: string; text: string; 
 export class EmailService {
   constructor(
     private readonly templateService: TemplateService,
-    private readonly emailRepository: EmailRepository
+    private readonly queue: Pick<EmailQueue, 'add'>
   ) {}
 
-  async sendMagicLinkEmail(params: SendEmailParams): Promise<SendResult> {
-    return this.sendTemplatedEmail('magic-link', params);
+  /** Writes the email and saves it for sending. Resolves once it cannot be lost. */
+  async queueEmail(type: TemplateType, params: EmailParams): Promise<void> {
+    await this.queue.add(this.buildMessage(type, params, await this.render(type, params.variables)), params);
   }
 
-  async sendGuestInvitationEmail(params: SendEmailParams): Promise<SendResult> {
-    return this.sendTemplatedEmail('guest-invitation', params);
-  }
-
-  async sendPhotosReadyEmail(params: SendEmailParams): Promise<SendResult> {
-    return this.sendTemplatedEmail('photos-ready', params);
-  }
-
-  async sendArchiveReadyEmail(params: SendEmailParams): Promise<SendResult> {
-    return this.sendTemplatedEmail('archive-ready', params);
-  }
-
-  async sendShootUpdateEmail(params: SendEmailParams): Promise<SendResult> {
-    return this.sendTemplatedEmail('shoot-update', params);
-  }
-
-  async sendReminderEmail(params: SendEmailParams): Promise<SendResult> {
-    return this.sendTemplatedEmail('reminder', params);
-  }
-
-  private async sendTemplatedEmail(type: TemplateType, params: SendEmailParams): Promise<SendResult> {
-    const template = (await this.templateService.getTemplate(type, 'email')) ?? this.fallbackTemplate(type);
-    const rendered = await this.templateService.renderTemplate(template, params.variables);
-    return this.emailRepository.send(this.buildMessage(type, params, rendered));
+  private async render(type: TemplateType, variables: Record<string, unknown>): Promise<RenderedTemplate> {
+    const template = await this.templateService.getTemplate(type, 'email');
+    if (template) {
+      try {
+        return await this.templateService.renderTemplate(template, variables);
+      } catch (error) {
+        // A mistake in an edited template must not stop the email
+        console.error(`The ${type} template cannot be used, sending the built-in one:`, error);
+      }
+    }
+    return this.templateService.renderTemplate(this.fallbackTemplate(type), variables);
   }
 
   private buildMessage(
     type: TemplateType,
-    params: SendEmailParams,
+    params: EmailParams,
     rendered: RenderedTemplate
   ): NotificationMessage {
     const now = new Date();
@@ -119,7 +105,7 @@ export class EmailService {
       delivery: { status: 'queued', attempts: 0, maxAttempts: 3 },
       metadata: {
         shootId: params.shootId,
-        correlationId: params.correlationId,
+        correlationId: params.invitationId,
         sourceEvent: `${type}.notification`
       },
       createdAt: now,

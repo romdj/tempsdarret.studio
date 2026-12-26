@@ -39,6 +39,7 @@ export const galleryReadyEventSchema = z.object({
   eventName: z.string(),
   totalPhotoCount: z.number(),
   galleryUrl: z.string(),
+  expirationDate: z.string().optional(),
   timestamp: z.string()
 });
 export type GalleryReadyEvent = z.infer<typeof galleryReadyEventSchema>;
@@ -142,15 +143,15 @@ export interface EmailDeliveredEvent {
   timestamp: string;
 }
 
-// Invitation delivery event (Functional Scenario 1): published after the
-// invitation email is sent, so the invitation flow can be tracked end-to-end.
+// Published when the outcome of an invitation email is known: accepted by the
+// provider, given up, or simulated because no provider is set up.
 export interface InvitationSentEvent {
   eventType: 'invitation.sent';
   invitationId: string;
   email: string;
   shootId: string;
   sentAt: string;
-  status: 'sent' | 'failed';
+  status: 'sent' | 'failed' | 'simulated';
 }
 
 // Union types

@@ -123,11 +123,10 @@ describe('E2E: shoot → email → gallery → favourite → download', () => {
     (Object.keys(PORTS) as Service[]).forEach(start);
 
     // HTTP answers once a service is up; its consumer group must be stable too
-    const withHttp = (Object.keys(PORTS) as Service[]).filter((s) => s !== 'notification');
     const consumers = ['user', 'invitation', 'shoot', 'file', 'notification'].map((s) => `${s}-service`);
     try {
       await vi.waitFor(async () => {
-        for (const service of withHttp) {
+        for (const service of Object.keys(PORTS) as Service[]) {
           expect((await call(service, 'GET', '/health')).status, service).toBe(200);
         }
         const { groups } = await admin.describeGroups(consumers);
@@ -177,8 +176,12 @@ describe('E2E: shoot → email → gallery → favourite → download', () => {
     expect(invited).toMatchObject({ role: 'client', shootIds: [shootId] });
     await eventually(() => {
       expect(events).toContainEqual(expect.objectContaining({
-        eventType: 'invitation.sent', email: emma, status: 'sent'
+        eventType: 'invitation.sent', email: emma, status: 'simulated' // no email provider here
       }));
+    });
+    await eventually(async () => {
+      const emails = await call('notification', 'GET', `/emails?shootId=${shootId}`, studio.accessToken);
+      expect((await emails.json() as Json).data).toMatchObject([{ recipient: emma, status: 'simulated' }]);
     });
 
     // Two photos are uploaded; the client sees nothing yet

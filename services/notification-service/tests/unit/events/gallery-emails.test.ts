@@ -6,13 +6,11 @@ import { EmailService } from '../../../src/services/EmailService.js';
 import { TemplateService } from '../../../src/services/TemplateService.js';
 import { archiveReadyEventSchema } from '../../../src/shared/contracts/notifications.events.js';
 import { appConfig } from '../../../src/config/app.config.js';
-import type { EmailRepository } from '../../../src/services/repositories/EmailRepository.js';
 import type { NotificationMessage } from '../../../src/shared/contracts/notifications.types.js';
 
 /** The emails a client really receives, rendered from the built-in templates. */
 describe('Gallery emails', () => {
   let sent: NotificationMessage[];
-  let emailService: EmailService;
   let handler: NotificationEventHandler;
   const timestamp = '2026-07-17T00:00:00.000Z';
 
@@ -20,13 +18,9 @@ describe('Gallery emails', () => {
     sent = [];
     const templates = new TemplateService();
     vi.spyOn(templates, 'getTemplate').mockResolvedValue(null);
-    const repository = {
-      send: async (message: NotificationMessage) => { sent.push(message); return { success: true }; }
-    } as unknown as EmailRepository;
-    emailService = new EmailService(templates, repository);
-    handler = new NotificationEventHandler(emailService, {
-      publish: vi.fn(), connect: vi.fn(), disconnect: vi.fn()
-    });
+    handler = new NotificationEventHandler(new EmailService(templates, {
+      add: async (message) => { sent.push(message); }
+    }));
   });
 
   it('tells the client their photos are online, with a link', async () => {
@@ -67,13 +61,11 @@ describe('Gallery emails', () => {
     }
   });
 
-  it('still sends the next email when the first throws, even without a shoot title', async () => {
-    vi.spyOn(emailService, 'sendArchiveReadyEmail').mockRejectedValueOnce(new Error('Send failed'));
+  it('writes the ZIP email even without a shoot title', async () => {
     await handler.handleArchiveReady(archiveReadyEventSchema.parse({
       ...archive, shootTitle: undefined, finalSize: 42 * 1024 ** 2
     }));
 
-    expect(sent.map((message) => message.recipient.email)).toEqual(['louis@example.com']);
     expect(sent[0]?.content.message).toContain('42 MB');
     expect(sent[0]?.content.subject).toBe('Your ZIP for your gallery is ready');
   });

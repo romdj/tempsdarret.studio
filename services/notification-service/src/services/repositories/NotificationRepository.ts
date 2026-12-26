@@ -54,11 +54,11 @@ export abstract class BaseNotificationRepository implements NotificationReposito
   protected handleProviderError(error: unknown): SendResult {
     console.error(`${this.channel} provider error:`, error);
     
-    const errorObj = error as { code?: string; message?: string; status?: number };
+    const errorObj = error as { code?: string; name?: string; message?: string };
     return {
       success: false,
       error: {
-        code: errorObj.code ?? 'PROVIDER_ERROR',
+        code: errorObj.code ?? errorObj.name ?? 'PROVIDER_ERROR',
         message: errorObj.message ?? `Failed to send ${this.channel} notification`,
         retryable: this.isRetryableError(error),
       }

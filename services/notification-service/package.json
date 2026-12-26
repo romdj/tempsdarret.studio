@@ -33,7 +33,7 @@
     "juice": "^10.0.1",
     "kafkajs": "^2.2.4",
     "payload": "^3.88.0",
-    "resend": "^3.5.0",
+    "resend": "^6.51.2",
     "tsx": "^4.23.13"
   },
   "devDependencies": {

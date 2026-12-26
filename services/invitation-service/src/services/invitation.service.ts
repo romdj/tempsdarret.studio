@@ -108,7 +108,7 @@ export class InvitationService {
   }
 
   private async announceGallery(event: ShootDeliveredEvent, email: string): Promise<void> {
-    const { url } = await this.minter.mint(email, 'client', event.shootId);
+    const { url, expiresAt } = await this.minter.mint(email, 'client', event.shootId);
 
     await this.eventPublisher.publish('invitations', {
       eventType: 'gallery.ready',
@@ -117,6 +117,7 @@ export class InvitationService {
       eventName: event.title,
       totalPhotoCount: event.totalPhotos,
       galleryUrl: url,
+      expirationDate: expiresAt.toISOString(),
       timestamp: new Date().toISOString()
     });
   }

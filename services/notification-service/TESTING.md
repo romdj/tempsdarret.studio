@@ -21,7 +21,7 @@ This document outlines the comprehensive testing approach for the event-driven n
 #### 3. Integration Tests (`tests/integration/`)
 - **Kafka Event Flow**: Test complete event consumption from Kafka topics
 - **External Service Integration**: Test Resend.dev API integration with real/sandbox endpoints
-- **Queue Processing**: Test BullMQ job processing and retry mechanisms
+- **Email Queue**: Test retries, restarts and duplicate events against an in-memory MongoDB
 - **Database Operations**: Test MongoDB operations for template and message storage
 
 #### 4. Contract Tests (`tests/contract/`)
@@ -79,7 +79,7 @@ Comprehensive template validation:
 ### Critical Path Testing
 1. **Magic Link Flow**: invitation.created → template render → email send → delivery tracking
 2. **Photos Ready Flow**: shoot.completed → multi-channel notification → engagement tracking
-3. **Error Recovery**: Failed delivery → retry logic → dead letter queue → alerting
+3. **Error Recovery**: Failed delivery → tried again for 24 hours → `failed`, visible in `GET /emails` (`tests/integration/email-queue.test.ts`)
 
 ### Edge Cases and Error Scenarios
 1. **Invalid Templates**: Missing variables, compilation errors, malformed HTML

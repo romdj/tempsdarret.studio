@@ -114,7 +114,7 @@ describe('EmailRepository', () => {
       await emailRepository.send(validMessage);
       
       const sentEmail = mockResend.getLastSentEmail();
-      expect(sentEmail.reply_to).toBe('emma@photography.com');
+      expect(sentEmail.replyTo).toBe('emma@photography.com');
     });
 
     it('always sends from the verified sender address, even when a photographer email is known (deliverability)', async () => {
@@ -182,7 +182,7 @@ describe('EmailRepository', () => {
       expect(sentEmail.attachments[0]).toEqual({
         filename: 'contract.pdf',
         content: Buffer.from('PDF content'),
-        content_type: 'application/pdf',
+        contentType: 'application/pdf',
       });
     });
 
@@ -223,6 +223,50 @@ describe('EmailRepository', () => {
       
       expect(result.success).toBe(false);
       expect(result.error?.retryable).toBe(true);
+    });
+
+    // The errors as Resend really returns them: resolved, with a name and a statusCode
+    it.each([
+      ['application_error', 500, true],
+      ['application_error', null, true],
+      ['rate_limit_exceeded', 429, true],
+      ['daily_quota_exceeded', 429, true],
+      ['invalid_api_key', 403, true],
+      ['restricted_api_key', 401, true],
+      ['validation_error', 403, true],
+      ['invalid_from_address', 422, true],
+      ['validation_error', 422, false],
+      ['validation_error', 400, false],
+      ['invalid_parameter', 422, false],
+      ['missing_required_field', 422, false]
+    ])('%s (%s) can be tried again: %s', async (name, statusCode, retryable) => {
+      vi.spyOn(console, 'error').mockImplementation(() => undefined);
+      mockResend.emails.send.mockResolvedValueOnce({ data: null, error: { name, statusCode, message: 'No' } });
+      const result = await emailRepository.send(validMessage);
+      expect(result).toEqual({ success: false, error: { code: name, message: 'No', retryable } });
+    });
+
+    it('gives the provider the email id, so a second try is not a second email', async () => {
+      await emailRepository.send(validMessage);
+      expect(mockResend.emails.send).toHaveBeenCalledWith(expect.anything(), { idempotencyKey: 'msg_123' });
+    });
+
+    it('stops waiting for a provider that never answers', async () => {
+      vi.useFakeTimers();
+      try {
+        vi.spyOn(console, 'error').mockImplementation(() => undefined);
+        mockResend.emails.send.mockReturnValueOnce(new Promise(() => undefined));
+        const sending = emailRepository.send(validMessage);
+        await vi.advanceTimersByTimeAsync(10_000);
+        expect(await sending).toMatchObject({ success: false, error: { code: 'ETIMEDOUT', retryable: true } });
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
+    it('says an email is simulated when there is no API key', async () => {
+      const result = await new EmailRepository({ ...mockConfig, apiKey: '' }).send(validMessage);
+      expect(result).toEqual({ success: true, simulated: true });
     });
 
     it('should handle network timeout errors as retryable', async () => {

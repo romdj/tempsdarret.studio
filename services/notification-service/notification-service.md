@@ -99,6 +99,14 @@ Thank you for choosing us for your special day!
 {Photographer Name}
 ```
 
+## Sending
+
+Every email is saved in the `emails` collection before it is sent (`src/services/EmailQueue.ts`).
+A passing failure is tried again for 24 hours, a refused address fails at once, and the
+photographer sees both through `GET /emails` (see `docs/api/client-gallery-flow.md`).
+Without `RESEND_API_KEY` an email is `simulated`: nobody receives it. The sign-in link is
+removed from the record once the email is sent.
+
 ## Event-Driven Communication
 
 ### Event Consumption (Kafka)
@@ -116,7 +124,7 @@ Thank you for choosing us for your special day!
 ```typescript
 // Publish communication events for analytics
 'notification.sent' → Message delivered successfully
-'notification.failed' → Delivery failed, retry needed
+'notification.failed' → Delivery given up
 'notification.opened' → Client opened email (tracking pixel)
 'notification.clicked' → Client clicked link in email
 'notification.bounced' → Email bounced back
