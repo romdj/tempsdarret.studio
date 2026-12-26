@@ -49,7 +49,7 @@ work is merged to `dev`, and `dev` goes to `main` only when the owner decides.
 
 ### Key Principles
 
-- **All commits to `dev` must pass CI/CD**
+- **A pull request into `dev` must pass its checks** (they run on pull requests only)
 - **Feature branches live < 24 hours**
 - **Use feature flags for incomplete features**
 - **Push to `dev` multiple times per day**
@@ -154,7 +154,7 @@ if (FEATURES.ENABLE_NEW_GALLERY_UI) {
 ```
 
 **Trunk-Based Requirements:**
-- ✅ All commits to `dev` must pass CI/CD
+- ✅ A pull request into `dev` must pass its checks
 - ✅ Feature branches live < 24 hours
 - ✅ Use feature flags for multi-commit features
 - ✅ Push frequently (multiple times per day)
