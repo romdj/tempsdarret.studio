@@ -65,7 +65,11 @@ export async function createServer(
     magicLinkRepository,
     eventPublisher
   );
-  const magicLinkService = new MagicLinkService(magicLinkRepository, eventPublisher);
+  const magicLinkService = new MagicLinkService(
+    magicLinkRepository,
+    invitationRepository,
+    eventPublisher
+  );
 
   registerInvitationRoutes(app, new InvitationHandlers(invitationService));
   registerMagicLinkRoutes(app, new MagicLinkHandlers(magicLinkService));

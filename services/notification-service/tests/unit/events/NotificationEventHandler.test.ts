@@ -18,7 +18,7 @@ const invitationCreated: InvitationCreatedEvent = {
     photographerName: 'Jane Photographer',
     photographerEmail: 'jane.photographer@example.com'
   },
-  magicLinkUrl: 'https://app/gallery/access/tok',
+  magicLinkUrl: 'https://app/auth/magic-link/tok',
   expirationDate: '2026-09-17T14:00:00.000Z',
   timestamp: '2026-07-17T00:00:00.000Z'
 };
@@ -53,7 +53,7 @@ describe('NotificationEventHandler.handleInvitationCreated', () => {
         correlationId: 'inv_1',
         variables: expect.objectContaining({
           eventName: 'Wedding Photography',
-          magicLinkUrl: 'https://app/gallery/access/tok',
+          magicLinkUrl: 'https://app/auth/magic-link/tok',
           expirationDate: '2026-09-17T14:00:00.000Z',
           photographerName: 'Jane Photographer'
         })

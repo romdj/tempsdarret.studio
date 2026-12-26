@@ -38,6 +38,15 @@ export class InvitationRepository {
     return invitations.map(invitation => this.documentToInvitation(invitation));
   }
 
+  async findLatest(clientEmail: string): Promise<Invitation | null> {
+    const invitation = await InvitationModel.findOne({ clientEmail }).sort({ createdAt: -1 });
+    return invitation ? this.documentToInvitation(invitation) : null;
+  }
+
+  async findShootIds(clientEmail: string): Promise<string[]> {
+    return InvitationModel.distinct('shootId', { clientEmail });
+  }
+
   async update(id: string, data: Partial<Invitation>): Promise<Invitation> {
     const updatedInvitation = await InvitationModel.findByIdAndUpdate(
       id,
@@ -62,6 +71,7 @@ export class InvitationRepository {
       id: doc._id.toString(),
       shootId: doc.shootId,
       clientEmail: doc.clientEmail,
+      shootTitle: doc.shootTitle,
       status: doc.status,
       sentAt: doc.sentAt,
       createdAt: doc.createdAt,

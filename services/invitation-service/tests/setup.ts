@@ -25,7 +25,7 @@ export const createMockMagicLink = (overrides = {}) => ({
   token: 'a1b2c3d4e5f6789012345678901234567890123456789012345678901234567890123456',
   shootId: 'shoot_123',
   clientEmail: 'client@example.com',
-  expiresAt: new Date(Date.now() + 15 * 60 * 1000), // 15 minutes from now
+  expiresAt: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000),
   accessCount: 0,
   lastAccessedAt: undefined,
   isActive: true,

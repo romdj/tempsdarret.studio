@@ -15,13 +15,6 @@ export interface KafkaConfig {
   readonly groupId: string;
 }
 
-export interface AuthConfig {
-  readonly jwtSecret: string;
-  readonly jwtExpiresIn: string;
-  readonly magicLinkSecret: string;
-  readonly magicLinkExpiresIn: string;
-}
-
 export interface AppConfig {
   readonly env: 'development' | 'production' | 'test';
   readonly port: number;
@@ -31,7 +24,6 @@ export interface AppConfig {
   };
   readonly database: DatabaseConfig;
   readonly kafka: KafkaConfig;
-  readonly auth: AuthConfig;
 }
 
 export const getConfig = (): AppConfig => {
@@ -55,12 +47,6 @@ export const getConfig = (): AppConfig => {
       brokers: process.env['KAFKA_BROKERS']?.split(',') ?? ['localhost:9092'],
       clientId: process.env['KAFKA_CLIENT_ID'] ?? 'tempsdarret-studio',
       groupId: process.env['KAFKA_GROUP_ID'] ?? 'tempsdarret-studio-group',
-    },
-    auth: {
-      jwtSecret: process.env['JWT_SECRET'] ?? 'dev-jwt-secret',
-      jwtExpiresIn: process.env['JWT_EXPIRES_IN'] ?? '7d',
-      magicLinkSecret: process.env['MAGIC_LINK_SECRET'] ?? 'dev-magic-link-secret',
-      magicLinkExpiresIn: process.env['MAGIC_LINK_EXPIRES_IN'] ?? '1h',
     },
   };
 };

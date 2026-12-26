@@ -74,7 +74,7 @@ Tests verify the complete event flow:
 
 ### Key Assertions
 - Event ordering and chronology
-- ADR-003 compliance (magic link tokens: 64-char hex, 48h expiry)
+- ADR-003 compliance (magic link tokens: 64-char hex, 7-day expiry)
 - No direct service-to-service calls (100% event-driven)
 - Resilience (service failures, event replay)
 

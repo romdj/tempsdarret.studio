@@ -34,6 +34,9 @@ const invitationSchema = new Schema<InvitationDocument>({
     trim: true,
     validate: { validator: isEmail, message: 'Please enter a valid email' }
   },
+  shootTitle: {
+    type: String
+  },
   status: {
     type: String,
     enum: ['pending', 'sent', 'expired', 'completed'],
@@ -65,10 +68,16 @@ const magicLinkSchema = new Schema<MagicLinkDocument>({
     unique: true,
     index: true
   },
+  // Absent for the photographer, whose link is not about one shoot
   shootId: {
     type: String,
-    required: true,
     index: true
+  },
+  role: {
+    type: String,
+    enum: ['client', 'photographer'],
+    required: true,
+    default: 'client'
   },
   clientEmail: {
     type: String,
@@ -80,7 +89,9 @@ const magicLinkSchema = new Schema<MagicLinkDocument>({
   expiresAt: {
     type: Date,
     required: true,
-    index: { expireAfterSeconds: 0 } // MongoDB TTL index
+    // Kept 30 days after expiry, so an old link can be reported as expired
+    // ("ask for a new one") instead of unknown.
+    index: { expireAfterSeconds: 30 * 24 * 60 * 60 }
   },
   isActive: {
     type: Boolean,

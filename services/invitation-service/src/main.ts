@@ -6,7 +6,8 @@ import { appConfig } from './config/app.config';
 import {
   InvitationService,
   userCreatedEventSchema,
-  userVerifiedEventSchema
+  userVerifiedEventSchema,
+  shootDeliveredEventSchema
 } from './services/invitation.service';
 import { InvitationRepository } from './persistence/invitation.repository';
 import { MagicLinkRepository } from './persistence/magic-link.repository';
@@ -15,7 +16,7 @@ import { createServer } from './server';
 
 /**
  * Boots the invitation-service: connects Kafka + Mongo, wires the HTTP app and
- * the user.created / user.verified consumer, and starts listening. Returns a
+ * the consumer for user and shoot events, and starts listening. Returns a
  * `stop` handle for tests. Does NOT disconnect mongoose — the caller owns that,
  * since multiple in-process services share the connection.
  */
@@ -41,10 +42,13 @@ export async function startService(): Promise<{ stop: () => Promise<void> }> {
     },
     'user.verified': async (event) => {
       await invitationService.handleUserVerifiedEvent(userVerifiedEventSchema.parse(event));
+    },
+    'shoot.delivered': async (event) => {
+      await invitationService.handleShootDeliveredEvent(shootDeliveredEventSchema.parse(event));
     }
   };
   const consumer = new KafkaConsumer(kafka, appConfig.serviceName, handlers);
-  await consumer.start(['users']);
+  await consumer.start(['users', 'shoots']);
 
   await app.listen({ port: appConfig.port, host: appConfig.host });
 

@@ -25,7 +25,7 @@ const template = {
 const rendered: RenderedTemplate = {
   subject: 'Access Wedding',
   text: 'Hi Jane',
-  html: '<p>https://app/gallery/access/tok</p>',
+  html: '<p>https://app/auth/magic-link/tok</p>',
   variables: {}
 };
 
@@ -56,7 +56,7 @@ describe('EmailService', () => {
       variables: {
         clientName: 'Jane',
         eventName: 'Wedding',
-        magicLinkUrl: 'https://app/gallery/access/tok'
+        magicLinkUrl: 'https://app/auth/magic-link/tok'
       },
       shootId: 'shoot_1',
       correlationId: 'inv_1'
@@ -70,7 +70,7 @@ describe('EmailService', () => {
         content: expect.objectContaining({
           subject: 'Access Wedding',
           message: 'Hi Jane',
-          html: '<p>https://app/gallery/access/tok</p>'
+          html: '<p>https://app/auth/magic-link/tok</p>'
         }),
         metadata: expect.objectContaining({ shootId: 'shoot_1', correlationId: 'inv_1' })
       })
@@ -86,7 +86,7 @@ describe('EmailService', () => {
       variables: {
         clientName: 'Jane',
         eventName: 'Wedding',
-        magicLinkUrl: 'https://app/gallery/access/tok'
+        magicLinkUrl: 'https://app/auth/magic-link/tok'
       }
     });
 

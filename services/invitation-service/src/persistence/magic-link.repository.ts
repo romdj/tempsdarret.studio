@@ -29,20 +29,29 @@ export class MagicLinkRepository {
     });
   }
 
-  async markAsUsed(id: string): Promise<void> {
-    await MagicLinkModel.findByIdAndUpdate(id, {
-      isActive: false,
-      accessCount: 1,
-      usedAt: new Date()
-    });
+  /**
+   * Marks a usable link as used and returns it, in one step so that two clicks
+   * at the same moment cannot both succeed.
+   */
+  async consume(hashedToken: string, shootId?: string): Promise<MagicLink | null> {
+    const magicLink = await MagicLinkModel.findOneAndUpdate(
+      {
+        token: hashedToken,
+        isActive: true,
+        expiresAt: { $gt: new Date() },
+        ...(shootId !== undefined && { shootId })
+      },
+      { isActive: false, usedAt: new Date(), $inc: { accessCount: 1 } },
+      { new: true }
+    );
+    return magicLink ? this.documentToMagicLink(magicLink) : null;
   }
 
-  async cleanup(): Promise<number> {
-    // Remove expired magic links
-    const result = await MagicLinkModel.deleteMany({
-      expiresAt: { $lt: new Date() }
-    });
-    return result.deletedCount;
+  async deactivatePrevious(clientEmail: string, shootId?: string): Promise<void> {
+    await MagicLinkModel.updateMany(
+      { clientEmail, shootId: shootId ?? null, isActive: true },
+      { isActive: false }
+    );
   }
 
   private documentToMagicLink(doc: MagicLinkDocument): MagicLink {
@@ -51,6 +60,7 @@ export class MagicLinkRepository {
       token: doc.token,
       shootId: doc.shootId,
       clientEmail: doc.clientEmail,
+      role: doc.role,
       expiresAt: doc.expiresAt,
       isActive: doc.isActive,
       accessCount: doc.accessCount,
