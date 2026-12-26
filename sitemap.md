@@ -3,6 +3,20 @@
 Each page has a tag (`#fe-<page>`) to use in tickets, commits and conversations.
 Addresses are written without their language prefix: see [Language](#language).
 
+## Labo, the engine
+
+Labo is the backbone that every tempsdarret.studio site relies on. It serves Temps d'Arrêt first. It
+can also serve other photographers, for their own shoots and their own clients.
+
+| Part | Tag | Role |
+|---|---|---|
+| Accounts | `#be-user-service` | Who is the photographer, who is a client, what each may see |
+| Links by e-mail | `#be-invitation-service` | Entry to a gallery without a password |
+| Shoots | `#be-shoot-service` | Each shoot, its clients and its gallery |
+| Files | `#be-file-service` | Images in several sizes, raw files, downloads |
+| Portfolio | `#be-portfolio-service` | The images chosen for the public site |
+| Messages | `#be-notification-service` | Invitations and other e-mails |
+
 ## Public site
 
 For everyone. Menu: Portfolio, Services, About, Contact, with Client area set apart.
@@ -51,12 +65,9 @@ For the photographer.
 | Public portfolio | `/portfolio-editor` | `#fe-portfolio-editor` | After v1. Choose what the site shows |
 | Messages | `/messages` | `#fe-messages` | Technical tool, to take out of the menu |
 
-## Labo
+## Other photographers
 
-At `labo.tempsdarret.studio`, linked from the footer of the public site.
-
-Labo is the platform: the backbone that every tempsdarret.studio site relies on, offering B2B and
-B2B2C services and authentication. Its own pages come after v1.
+At `labo.tempsdarret.studio`, linked from the footer of the public site. After v1.
 
 | Page | Address | Tag | Notes |
 |---|---|---|---|
