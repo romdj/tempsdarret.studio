@@ -1,5 +1,6 @@
 import { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { canAccessShoot, sessionOf } from '@tempsdarret/shared/auth';
+import { findShoot } from '../persistence/shoots';
 import { InviteGuestRequestSchema } from '../shared/contracts/invites.dto';
 import { GuestError, GuestErrorCode, GuestService } from '../services/guest.service';
 
@@ -25,7 +26,7 @@ export class GuestHandlers {
       return fail(reply, 400, 'A shoot and a valid email address are required');
     }
     const { shootId, email } = body.data;
-    if (!canAccessShoot(session, shootId)) {
+    if (!canAccessShoot(session, shootId) || (session.role === 'photographer' && !await findShoot(shootId))) {
       return fail(reply, 404, 'Shoot not found', 'SHOOT_NOT_FOUND');
     }
     try {

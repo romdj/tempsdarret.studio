@@ -7,6 +7,7 @@ import {
   InvitationService,
   userCreatedEventSchema,
   userVerifiedEventSchema,
+  shootCreatedEventSchema,
   shootDeliveredEventSchema
 } from './services/invitation.service';
 import { InvitationRepository } from './persistence/invitation.repository';
@@ -42,6 +43,9 @@ export async function startService(): Promise<{ stop: () => Promise<void> }> {
     },
     'user.verified': async (event) => {
       await invitationService.handleUserVerifiedEvent(userVerifiedEventSchema.parse(event));
+    },
+    'shoot.created': async (event) => {
+      await invitationService.handleShootCreatedEvent(shootCreatedEventSchema.parse(event));
     },
     'shoot.delivered': async (event) => {
       await invitationService.handleShootDeliveredEvent(shootDeliveredEventSchema.parse(event));

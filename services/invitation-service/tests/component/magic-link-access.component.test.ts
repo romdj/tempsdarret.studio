@@ -140,6 +140,19 @@ describe('Magic link access', () => {
     expect(published.filter((e) => e['magicLinkUrl'])).toHaveLength(3);
   });
 
+  it('refuses a photographer link after the address is removed', async () => {
+    appConfig.studioEmails = ['studio@example.com'];
+    await requestLink('studio@example.com');
+    appConfig.studioEmails = [];
+
+    const token = latestToken('magicLinkUrl');
+    const res = await open(token);
+    expect(res.statusCode).toBe(401);
+    expect(res.json()).toEqual({ success: false, code: 'INVALID', error: 'Invalid magic link' });
+    expect((await open(token)).json()).toEqual(res.json());
+    expect(published.map(event => event['eventType'])).toEqual(['magic.link.requested']);
+  });
+
   it('signs the photographer in from the configured address', async () => {
     appConfig.studioEmails = ['studio@example.com'];
     await requestLink('studio@example.com');
@@ -157,12 +170,23 @@ describe('Magic link access', () => {
     expect((await open(latestToken('galleryUrl'))).statusCode).toBe(200);
   });
 
-  it('includes a link when the photographer invites by hand', async () => {
+  it.each(['created', 'delivered'])('uses the title from shoot.%s for a manual invitation', async (event) => {
+    const shoot = { shootId: 'shoot-1', title: 'Emma & Louis' };
+    if (event === 'created') {
+      await invitationService.handleShootCreatedEvent({ ...shoot, eventType: 'shoot.created' });
+    } else {
+      await invitationService.handleShootDeliveredEvent({
+        ...shoot, eventType: 'shoot.delivered', clientEmail: EMMA, totalPhotos: 42
+      });
+    }
     const headers = await authHeaders();
     const res = await app.inject({
       method: 'POST', url: '/invitations', headers, payload: { shootId: 'shoot-1', clientEmail: EMMA }
     });
     expect(res.statusCode).toBe(201);
+    expect(published.at(-1)).toMatchObject({
+      eventType: 'invitation.created', shootDetails: { eventName: shoot.title }
+    });
     expect((await open(latestToken('magicLinkUrl'))).statusCode).toBe(200);
   });
 

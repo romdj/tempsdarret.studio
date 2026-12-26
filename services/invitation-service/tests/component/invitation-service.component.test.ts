@@ -2,6 +2,7 @@ import { signIn } from '@tempsdarret/shared/auth/testing';
 import { describe, it, expect, beforeAll, afterAll, afterEach } from 'vitest';
 import { FastifyInstance } from 'fastify';
 import mongoose from 'mongoose';
+import { rememberShoot } from '../../src/persistence/shoots';
 import { createServer } from '../../src/server';
 
 /**
@@ -30,11 +31,11 @@ describe('Invitation Service Component', () => {
     }
   });
 
-  const newInvitation = () => ({
-    shootId: `shoot-${Date.now()}-${Math.random().toString(16).slice(2)}`,
-    clientEmail: `client-${Date.now()}@example.com`,
-    message: 'Welcome to your gallery'
-  });
+  const newInvitation = async () => {
+    const shootId = `shoot-${Date.now()}-${Math.random().toString(16).slice(2)}`;
+    await rememberShoot({ shootId });
+    return { shootId, clientEmail: `client-${Date.now()}@example.com`, message: 'Welcome to your gallery' };
+  };
 
   it('GET /health reports a status', async () => {
     const res = await app.inject({ method: 'GET', url: '/health' });
@@ -43,8 +44,15 @@ describe('Invitation Service Component', () => {
     expect(body.status).toBeDefined();
   });
 
+  it('rejects an invitation for an unknown shoot', async () => {
+    const res = await app.inject({
+      method: 'POST', url: '/invitations', payload: { shootId: 'missing', clientEmail: 'emma@example.com' }
+    });
+    expect(res.statusCode).toBe(404);
+  });
+
   it('creates an invitation and retrieves it by id', async () => {
-    const payload = newInvitation();
+    const payload = await newInvitation();
 
     const createRes = await app.inject({ method: 'POST', url: '/invitations', payload });
     expect(createRes.statusCode).toBe(201);
@@ -62,8 +70,8 @@ describe('Invitation Service Component', () => {
   });
 
   it('lists created invitations', async () => {
-    await app.inject({ method: 'POST', url: '/invitations', payload: newInvitation() });
-    await app.inject({ method: 'POST', url: '/invitations', payload: newInvitation() });
+    await app.inject({ method: 'POST', url: '/invitations', payload: await newInvitation() });
+    await app.inject({ method: 'POST', url: '/invitations', payload: await newInvitation() });
 
     const res = await app.inject({ method: 'GET', url: '/invitations' });
     expect(res.statusCode).toBe(200);
@@ -76,7 +84,7 @@ describe('Invitation Service Component', () => {
     const createRes = await app.inject({
       method: 'POST',
       url: '/invitations',
-      payload: newInvitation()
+      payload: await newInvitation()
     });
     const { id } = JSON.parse(createRes.body).data;
 

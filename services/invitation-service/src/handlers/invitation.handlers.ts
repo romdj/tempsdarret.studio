@@ -23,6 +23,10 @@ export class InvitationHandlers {
     try {
       const validatedBody = CreateInvitationRequestSchema.parse(request.body);
       const invitation = await this.inviteService.createInvitation(validatedBody);
+      if (!invitation) {
+        await reply.status(404).send({ success: false, error: 'Shoot not found' });
+        return;
+      }
 
       await reply.status(201).send({
         success: true,

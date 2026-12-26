@@ -56,6 +56,16 @@ describe('Guests of a client', () => {
     return app.inject({ url: `/magic-link/${token}` });
   };
 
+  it('refuses a photographer when only the client invitation has arrived', async () => {
+    const res = await app.inject({
+      method: 'POST', url: '/invitations/guests', headers: await authHeaders(),
+      payload: { shootId: 'shoot-1', email: AUNT }
+    });
+    expect(res.statusCode).toBe(404);
+    expect(res.json().code).toBe('SHOOT_NOT_FOUND');
+    expect(published).toEqual([]);
+  });
+
   it('emails the guest a link that opens the shared gallery only as a guest', async () => {
     expect((await inviteAunt()).statusCode).toBe(201);
     expect(published.at(-1)).toMatchObject({

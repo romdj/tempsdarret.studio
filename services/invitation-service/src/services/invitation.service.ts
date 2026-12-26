@@ -4,6 +4,7 @@ import {
   InvitationQuery,
   Invitation
 } from '../shared/contracts/invites.dto';
+import { findShoot, rememberShoot } from '../persistence/shoots';
 import { InvitationRepository } from '../persistence/invitation.repository';
 import { MagicLinkRepository } from '../persistence/magic-link.repository';
 import { EventPublisher } from '../shared/messaging/event-publisher';
@@ -51,9 +52,14 @@ export const userVerifiedEventSchema = z.object({
 });
 export type UserVerifiedEvent = z.infer<typeof userVerifiedEventSchema>;
 
-export const shootDeliveredEventSchema = z.object({
+export const shootCreatedEventSchema = z.object({
+  eventType: z.literal('shoot.created'),
+  shootId: z.string().min(1),
+  title: z.string().optional()
+});
+
+export const shootDeliveredEventSchema = shootCreatedEventSchema.extend({
   eventType: z.literal('shoot.delivered'),
-  shootId: z.string(),
   clientEmail: z.string(),
   title: z.string(),
   totalPhotos: z.number()
@@ -88,8 +94,13 @@ export class InvitationService {
     return this.invite(event.email, event.shootId, event);
   }
 
+  async handleShootCreatedEvent(event: z.infer<typeof shootCreatedEventSchema>): Promise<void> {
+    await rememberShoot(event);
+  }
+
   // The photos are online: send a fresh link, the first one has likely expired.
   async handleShootDeliveredEvent(event: ShootDeliveredEvent): Promise<void> {
+    await rememberShoot(event);
     const guests = await this.invitationRepository.findByShoot(event.shootId, 'guest');
     for (const email of [event.clientEmail, ...guests.map((guest) => guest.clientEmail)]) {
       await this.announceGallery(event, email);
@@ -110,8 +121,12 @@ export class InvitationService {
     });
   }
 
-  async createInvitation(request: CreateInvitationRequest): Promise<Invitation> {
-    return this.invite(request.clientEmail, request.shootId, {});
+  async createInvitation(request: CreateInvitationRequest): Promise<Invitation | null> {
+    const shoot = await findShoot(request.shootId);
+    if (!shoot) {
+      return null;
+    }
+    return this.invite(request.clientEmail, shoot.shootId, { shootTitle: shoot.title });
   }
 
   // Publishes everything the notification service needs to write the email.

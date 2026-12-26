@@ -1,6 +1,7 @@
 import { issueSession } from '@tempsdarret/shared/auth';
 import {
   AuthResponse,
+  MagicLink,
   MagicLinkErrorCode,
   MagicLinkValidationRequest
 } from '../shared/contracts/invites.dto';
@@ -17,6 +18,9 @@ export class MagicLinkError extends Error {
     this.name = 'MagicLinkError';
   }
 }
+
+const removedPhotographer = (link: MagicLink): boolean =>
+  link.role === 'photographer' && !appConfig.studioEmails.includes(link.clientEmail);
 
 export class MagicLinkService {
   private readonly minter: MagicLinkMinter;
@@ -67,6 +71,9 @@ export class MagicLinkService {
     if (!magicLink) {
       throw await this.explainRefusal(hashedToken);
     }
+    if (removedPhotographer(magicLink)) {
+      throw new MagicLinkError('INVALID', 'Invalid magic link');
+    }
 
     await this.eventPublisher.publish('magic-links', {
       eventType: 'magic.link.used',
@@ -93,12 +100,15 @@ export class MagicLinkService {
 
   private async explainRefusal(hashedToken: string): Promise<MagicLinkError> {
     const magicLink = await this.magicLinkRepository.findByToken(hashedToken);
-    if (magicLink && !magicLink.isActive) {
+    if (!magicLink || removedPhotographer(magicLink)) {
+      return new MagicLinkError('INVALID', 'Invalid magic link');
+    }
+    if (!magicLink.isActive) {
       return magicLink.usedAt
         ? new MagicLinkError('USED', 'Magic link has already been used')
         : new MagicLinkError('REPLACED', 'A newer magic link has been sent');
     }
-    if (magicLink && magicLink.expiresAt < new Date()) {
+    if (magicLink.expiresAt < new Date()) {
       return new MagicLinkError('EXPIRED', 'Magic link has expired');
     }
     return new MagicLinkError('INVALID', 'Invalid magic link');
