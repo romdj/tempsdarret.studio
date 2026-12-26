@@ -3,6 +3,7 @@
  * Comprehensive testing for file operations including sidecar files
  */
 
+import { Readable } from 'node:stream';
 import { vi } from 'vitest';
 import type { Mocked } from 'vitest';
 import { FileService } from '../../src/services/FileService.js';
@@ -46,12 +47,8 @@ const mockStorageService = {
   storeFile: vi.fn(),
   getFileStats: vi.fn(),
   deleteFile: vi.fn(),
-  deleteChunks: vi.fn(),
   deleteVariants: vi.fn(),
-  shouldUseChunking: vi.fn(),
-  createChunksForFile: vi.fn(),
   createReadStream: vi.fn(),
-  createChunkedReadStream: vi.fn(),
 } as Mocked<StorageService>;
 
 const mockProcessingService = {
@@ -78,7 +75,7 @@ describe('FileService', () => {
     );
 
     // Default mock implementations
-    mockStorageService.storeFile.mockResolvedValue('/2024/01/test-file.jpg');
+    mockStorageService.storeFile.mockResolvedValue({ storagePath: '/2024/01/test-file.jpg', size: 17 });
     mockStorageService.getFileStats.mockResolvedValue({ size: 1024, exists: true });
     mockProcessingService.processFile.mockResolvedValue({} as any);
     mockEventEmitter.emitFileUploaded.mockResolvedValue();
@@ -86,7 +83,7 @@ describe('FileService', () => {
 
   describe('uploadFile', () => {
     const mockFileData = {
-      fileData: Buffer.from('test file content'),
+      fileData: Readable.from('test file content'),
       originalName: 'test.jpg',
       mimeType: 'image/jpeg',
       shootId: 'shoot123',
@@ -96,7 +93,7 @@ describe('FileService', () => {
     it('should upload a JPEG file successfully', async () => {
       const mockSavedDoc = buildSavedFileDoc({
         type: 'jpeg',
-        size: mockFileData.fileData.length,
+        size: 17,
         photographerOnly: false,
       });
 
@@ -290,41 +287,6 @@ describe('FileService', () => {
   });
 
   describe('createDownloadStream', () => {
-    it('should use chunked stream for large files', async () => {
-      const fileId = 'file123';
-      const mockFile: FileModel = {
-        id: fileId,
-        filename: 'large_file.jpg',
-        type: 'jpeg',
-        size: 50 * 1024 * 1024, // 50MB
-        storagePath: '/path/to/file.jpg',
-        shootId: 'shoot123',
-        mimeType: 'image/jpeg',
-        processingStatus: 'completed',
-        createdAt: '2024-01-01T00:00:00Z',
-        updatedAt: '2024-01-01T00:00:00Z',
-      };
-
-      // Mock getFileById to return the file
-      vi.spyOn(fileService, 'getFileById').mockResolvedValue(mockFile);
-
-      // Report the file's real (large) size so chunking is chosen
-      mockStorageService.getFileStats.mockResolvedValue({
-        size: mockFile.size,
-        exists: true,
-      });
-
-      // Mock large file handling
-      mockStorageService.shouldUseChunking.mockReturnValue(true);
-      mockStorageService.createChunkedReadStream.mockResolvedValue({} as any);
-
-      await fileService.createDownloadStream(fileId);
-
-      expect(mockStorageService.shouldUseChunking).toHaveBeenCalledWith(50 * 1024 * 1024);
-      expect(mockStorageService.createChunksForFile).toHaveBeenCalledWith(fileId, mockFile.storagePath);
-      expect(mockStorageService.createChunkedReadStream).toHaveBeenCalled();
-    });
-
     it('should use direct stream for small files', async () => {
       const fileId = 'file123';
       const mockFile: FileModel = {
@@ -342,12 +304,10 @@ describe('FileService', () => {
 
       vi.spyOn(fileService, 'getFileById').mockResolvedValue(mockFile);
       
-      mockStorageService.shouldUseChunking.mockReturnValue(false);
       mockStorageService.createReadStream.mockReturnValue({} as any);
 
       await fileService.createDownloadStream(fileId);
 
-      expect(mockStorageService.shouldUseChunking).toHaveBeenCalledWith(1024);
       expect(mockStorageService.createReadStream).toHaveBeenCalledWith(mockFile.storagePath, undefined);
     });
   });
@@ -370,14 +330,12 @@ describe('FileService', () => {
 
       mockFileModel.findById.mockResolvedValue(mockFile);
       mockStorageService.deleteFile.mockResolvedValue();
-      mockStorageService.deleteChunks.mockResolvedValue();
       mockFileModel.deleteOne.mockResolvedValue({ deletedCount: 1 });
 
       const result = await fileService.deleteFile(fileId);
 
       expect(result).toBe(true);
       expect(mockStorageService.deleteFile).toHaveBeenCalledWith(mockFile.storagePath);
-      expect(mockStorageService.deleteChunks).toHaveBeenCalledWith(fileId);
       expect(mockEventEmitter.emitFileDeleted).toHaveBeenCalled();
     });
 

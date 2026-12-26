@@ -5,6 +5,8 @@
 
 /* global NodeJS */
 
+import { setTimeout as delay } from 'node:timers/promises';
+import type { Readable } from 'node:stream';
 import { Model } from 'mongoose';
 import { StorageService, FileStats } from './StorageService.js';
 import { ProcessingService } from './ProcessingService.js';
@@ -30,7 +32,7 @@ import {
 import { generateId } from '../shared/utils/id.js';
 
 export interface FileUploadData {
-  fileData: Buffer;
+  fileData: Readable;
   originalName: string;
   mimeType: string;
   shootId: string;
@@ -68,7 +70,7 @@ export class FileService {
     const photographerOnly = fileType === 'sidecar' || fileType === 'config';
     
     // Store file to filesystem
-    const storagePath = await this.storageService.storeFile(
+    const { storagePath, size } = await this.storageService.storeFile(
       fileId, 
       data.fileData, 
       data.originalName
@@ -78,7 +80,7 @@ export class FileService {
     const createDTO: CreateFileDTO = {
       originalName: data.originalName,
       shootId: data.shootId,
-      size: data.fileData.length,
+      size,
       mimeType: data.mimeType,
       storagePath,
       type: fileType,
@@ -106,16 +108,11 @@ export class FileService {
       fileId,
       originalName: data.originalName,
       shootId: data.shootId,
-      size: data.fileData.length,
+      size,
       mimeType: data.mimeType,
       storagePath,
       fileType,
       uploadedAt: fileModel.createdAt,
-    });
-
-    this.processInBackground(fileModel).catch((error: unknown) => {
-      // eslint-disable-next-line no-console
-      console.error(`Could not record processing of file ${fileId}:`, error);
     });
 
     return fileModel;
@@ -211,15 +208,9 @@ export class FileService {
 
     const fileModel = transformFileDocument(doc);
 
-    // Delete from storage
-    await this.storageService.deleteFile(fileModel.storagePath);
-    
-    // Delete chunks if they exist
-    await this.storageService.deleteChunks(fileId);
-    await this.storageService.deleteVariants(fileId);
-
-    // Delete from database
     await this.fileModel.deleteOne({ _id: fileId });
+    await this.storageService.deleteFile(fileModel.storagePath);
+    await this.storageService.deleteVariants(fileId);
 
     // Emit file deleted event
     await this.eventEmitter.emitFileDeleted({
@@ -262,21 +253,7 @@ export class FileService {
       throw new Error('File not found');
     }
 
-    if (resolution !== 'original') {
-      return this.storageService.createReadStream(this.getStoragePath(file, resolution), options);
-    }
-
-    const stats = await this.getFileStats(file.storagePath);
-    
-    // Use chunked stream for large files (ADR-027)
-    if (this.storageService.shouldUseChunking(stats.size)) {
-      // Ensure chunks are created
-      await this.storageService.createChunksForFile(fileId, file.storagePath);
-      return await this.storageService.createChunkedReadStream(fileId, options);
-    } else {
-      // Use direct filesystem stream for smaller files
-      return this.storageService.createReadStream(file.storagePath, options);
-    }
+    return this.storageService.createReadStream(this.getStoragePath(file, resolution), options);
   }
 
   /**
@@ -319,10 +296,16 @@ export class FileService {
     thumbnailUrl?: string,
     display?: { width: number; height: number }
   ): Promise<void> {
-    await this.fileModel.updateOne(
-      { _id: file.id },
+    const result = await this.fileModel.updateOne(
+      { _id: file.id, processingStatus: 'processing' },
       { $set: { processingStatus: status, metadata: details, ...(thumbnailUrl && { thumbnailUrl }) } }
     );
+
+    if (!result.matchedCount) {
+      // Deleted meanwhile: its web sizes were written after the deletion
+      await this.storageService.deleteVariants(file.id);
+      return;
+    }
 
     await this.eventEmitter.emitFileProcessed({
       fileId: file.id,
@@ -407,22 +390,49 @@ export class FileService {
     }
   }
 
-  /**
-   * Process an uploaded file without holding up the upload response
-   */
-  private async processInBackground(file: FileModel): Promise<void> {
+  async startProcessing(concurrency: number): Promise<() => Promise<void>> {
+    await this.fileModel.updateMany({ processingStatus: 'processing' }, { processingStatus: 'pending' });
+    const controller = new AbortController();
+    const { signal } = controller;
+    const worker = async (): Promise<void> => {
+      while (!signal.aborted) {
+        try {
+          const doc = await this.fileModel.findOneAndUpdate(
+            { processingStatus: 'pending' },
+            { processingStatus: 'processing' },
+            { sort: { createdAt: 1 }, new: true }
+          );
+          if (doc) {
+            await this.processFile(transformFileDocument(doc));
+            continue;
+          }
+        } catch (error) {
+          // eslint-disable-next-line no-console
+          console.error('File processing failed', error);
+        }
+        await delay(250, undefined, { signal }).catch(() => undefined);
+      }
+    };
+    const workers = Array.from({ length: concurrency }, worker);
+    return async () => {
+      controller.abort();
+      await Promise.all(workers);
+    };
+  }
+
+  private async processFile(file: FileModel): Promise<void> {
+    let metadata;
     try {
-      const metadata = await this.processingService.processFile(file);
-      const thumbnailUrl = metadata.processing?.variants.includes('thumb')
-        ? `/files/${file.id}/download?resolution=thumb`
-        : undefined;
-      await this.finishProcessing(file, 'completed', { ...metadata }, thumbnailUrl, metadata.processing?.display);
+      metadata = await this.processingService.processFile(file);
     } catch (error) {
-      // eslint-disable-next-line no-console
-      console.error(`Processing failed for file ${file.id}:`, error);
       await this.finishProcessing(file, 'failed', {
         errorMessage: error instanceof Error ? error.message : 'Unknown error'
       });
+      return;
     }
+    const thumbnailUrl = metadata.processing?.variants.includes('thumb')
+      ? `/files/${file.id}/download?resolution=thumb`
+      : undefined;
+    await this.finishProcessing(file, 'completed', { ...metadata }, thumbnailUrl, metadata.processing?.display);
   }
 }

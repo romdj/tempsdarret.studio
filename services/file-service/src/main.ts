@@ -10,8 +10,7 @@ import mongoose from 'mongoose';
 import { KafkaConsumer, KafkaEventPublisher, type EventPublisher } from '@tempsdarret/shared/messaging';
 import { config } from './config/index.js';
 import { createServer } from './server.js';
-import { FileHandlers, FileUploadMultipart } from './handlers/FileHandlers.js';
-import { parseMultipartBody } from './handlers/multipart-body.js';
+import { FileHandlers } from './handlers/FileHandlers.js';
 import type { CreateArchiveRequest, FileQuery } from './shared/contracts/files.api.js';
 import { guestEventHandlers } from './persistence/guests.js';
 import { shootEventHandlers } from './persistence/shoots.js';
@@ -23,16 +22,13 @@ import { EventEmitter } from './services/EventEmitter.js';
 import { 
   fileSchema, 
   archiveSchema, 
-  chunkSchema,
   FileDocument,
   ArchiveDocument,
-  ChunkDocument 
 } from './shared/contracts/files.mongoose.js';
 
 async function connectDatabase(): Promise<{
   fileModel: mongoose.Model<FileDocument>;
   archiveModel: mongoose.Model<ArchiveDocument>;
-  chunkModel: mongoose.Model<ChunkDocument>;
 }> {
   // Reuse an existing mongoose connection when one is already open (e.g. tests
   // that manage their own in-memory Mongo); at service startup readyState is 0.
@@ -48,17 +44,12 @@ async function connectDatabase(): Promise<{
   const archiveModel =
     (mongoose.models.Archive as mongoose.Model<ArchiveDocument>) ??
     mongoose.model<ArchiveDocument>('Archive', archiveSchema);
-  const chunkModel =
-    (mongoose.models.Chunk as mongoose.Model<ChunkDocument>) ??
-    mongoose.model<ChunkDocument>('Chunk', chunkSchema);
-
-  return { fileModel, archiveModel, chunkModel };
+  return { fileModel, archiveModel };
 }
 
 async function setupServices(models: {
   fileModel: mongoose.Model<FileDocument>;
   archiveModel: mongoose.Model<ArchiveDocument>;
-  chunkModel: mongoose.Model<ChunkDocument>;
 }, eventPublisher: EventPublisher): Promise<{
   fileService: FileService;
   archiveService: ArchiveService;
@@ -69,7 +60,7 @@ async function setupServices(models: {
   // Initialize services
   const eventEmitter = new EventEmitter(eventPublisher);
   
-  const storageService = new StorageService(config.storage, models.chunkModel);
+  const storageService = new StorageService(config.storage);
   const processingService = new ProcessingService(config.processing, storageService);
   const fileService = new FileService(
     models.fileModel,
@@ -101,8 +92,7 @@ async function setupRoutes(
   fastify: FastifyInstance,
   handlers: FileHandlers
 ): Promise<void> {
-  // File operations
-  fastify.post<{ Body: FileUploadMultipart }>('/files', { preHandler: parseMultipartBody }, handlers.uploadFile.bind(handlers));
+  fastify.post('/files', handlers.uploadFile.bind(handlers));
   fastify.get<{ Querystring: FileQuery }>('/files', { config: { access: 'client' } }, handlers.listFiles.bind(handlers));
   fastify.get<{ Params: { fileId: string } }>('/files/:fileId', { config: { access: 'client' } }, handlers.getFile.bind(handlers));
   fastify.get<{ Params: { fileId: string }; Querystring: { resolution?: string } }>('/files/:fileId/download', { config: { access: 'client' } }, handlers.downloadFile.bind(handlers));
@@ -121,37 +111,22 @@ async function setupRoutes(
   }));
 }
 
-async function setupCleanupTasks(services: {
+function setupCleanupTasks(app: FastifyInstance, services: {
   storageService: StorageService;
   archiveService: ArchiveService;
-}): Promise<void> {
-  // Cleanup expired chunks every hour (ADR-027)
-  setInterval(async () => {
-    try {
-      const cleanedChunks = await services.storageService.cleanupExpiredChunks();
-      if (cleanedChunks > 0) {
-        // eslint-disable-next-line no-console
-        console.log(`Cleaned up ${cleanedChunks} expired chunks`);
-      }
-    } catch (error) {
-      // eslint-disable-next-line no-console
-      console.error('Chunk cleanup failed:', error);
-    }
-  }, 60 * 60 * 1000); // 1 hour
+}): void {
+  const uploads = setInterval(() => {
+    services.storageService.cleanupTemporaryFiles().catch(error => app.log.error(error));
+  }, 60 * 60 * 1000);
 
-  // Cleanup expired archives every 6 hours
-  setInterval(async () => {
-    try {
-      const cleanedArchives = await services.archiveService.cleanupExpiredArchives();
-      if (cleanedArchives > 0) {
-        // eslint-disable-next-line no-console
-        console.log(`Cleaned up ${cleanedArchives} expired archives`);
-      }
-    } catch (error) {
-      // eslint-disable-next-line no-console
-      console.error('Archive cleanup failed:', error);
-    }
-  }, 6 * 60 * 60 * 1000); // 6 hours
+  const archives = setInterval(() => {
+    services.archiveService.cleanupExpiredArchives().catch(error => app.log.error(error));
+  }, 6 * 60 * 60 * 1000);
+
+  app.addHook('onClose', async () => {
+    clearInterval(uploads);
+    clearInterval(archives);
+  });
 }
 
 const noopPublisher: EventPublisher = {
@@ -176,6 +151,8 @@ export async function buildApp(eventPublisher: EventPublisher = noopPublisher): 
   const handlers = new FileHandlers(services.fileService, services.archiveService);
   const app = await createServer();
   await setupRoutes(app, handlers);
+  const stopProcessing = await services.fileService.startProcessing(config.processing.concurrency);
+  app.addHook('preClose', stopProcessing);
   return { app, services };
 }
 
@@ -212,7 +189,7 @@ async function main(): Promise<void> {
     }
 
     // Setup cleanup tasks
-    setupCleanupTasks(services);
+    setupCleanupTasks(fastify, services);
 
     // Start server
     await fastify.listen({
@@ -226,10 +203,6 @@ async function main(): Promise<void> {
     console.log('Configuration:');
     // eslint-disable-next-line no-console
     console.log(`- Storage: ${config.storage.basePath}`);
-    // eslint-disable-next-line no-console
-    console.log(`- Large file threshold: ${config.storage.largeFileThreshold} bytes`);
-    // eslint-disable-next-line no-console
-    console.log(`- Chunk TTL: ${config.storage.chunkTTLHours} hours`);
     // eslint-disable-next-line no-console
     console.log(`- Archive expiration: ${config.archive.defaultExpirationDays} days`);
 

@@ -3,6 +3,7 @@
  * Testing ADR-026 download progress compliance and HTTP handlers
  */
 
+import { Readable } from 'node:stream';
 import { vi } from 'vitest';
 import type { Mocked } from 'vitest';
 import { FileHandlers } from '../../src/handlers/FileHandlers.js';
@@ -36,6 +37,13 @@ const createMockRequest = (params?: any, query?: any, body?: any, headers?: any)
   params: params || {},
   query: query || {},
   body: body || {},
+  raw: Readable.from([]),
+  isMultipart: () => true,
+  async *parts() {
+    yield { type: 'field', fieldname: 'shootId', value: body.shootId };
+    for (const value of body.tags ?? []) {yield { type: 'field', fieldname: 'tags', value };}
+    if (body.file) {yield { type: 'file', fieldname: 'file', ...body.file, file: Readable.from(body.file.data) };}
+  },
   headers: headers || {},
   session: { email: 'studio@example.com', role: 'photographer', shootIds: [] },
 });
@@ -90,6 +98,15 @@ describe('FileHandlers', () => {
       expect(reply.header).toHaveBeenCalledWith('Content-Disposition', 'attachment; filename="test.jpg"');
       expect(reply.header).toHaveBeenCalledWith('Accept-Ranges', 'bytes');
       expect(reply.header).toHaveBeenCalledWith('Cache-Control', 'private, max-age=0');
+    });
+
+    it('encodes quotes, accents and line breaks safely', async () => {
+      const reply = createMockReply();
+      mockFileService.getFileById.mockResolvedValue({ ...mockFile, filename: 'été"\r\n.jpg' });
+      mockFileService.getFileStats.mockResolvedValue({ size: 10, exists: true, mtimeMs: 123 });
+      await fileHandlers.downloadFile(createMockRequest({ fileId: 'file123' }) as any, reply as any);
+      expect(reply.header).toHaveBeenCalledWith('Content-Disposition',
+        `attachment; filename="_t____.jpg"; filename*=UTF-8''%C3%A9t%C3%A9%22%0D%0A.jpg`);
     });
 
     it('should handle range requests for resumable downloads (ADR-026)', async () => {
@@ -343,7 +360,7 @@ describe('FileHandlers', () => {
       const result = await fileHandlers.uploadFile(request as any, reply as any);
 
       expect(mockFileService.uploadFile).toHaveBeenCalledWith({
-        fileData: mockUploadData.file.data,
+        fileData: expect.any(Readable),
         originalName: mockUploadData.file.filename,
         mimeType: mockUploadData.file.mimetype,
         shootId: mockUploadData.shootId,
@@ -352,7 +369,7 @@ describe('FileHandlers', () => {
 
       expect(result).toEqual({
         success: true,
-        data: mockUploadedFile,
+        data: [mockUploadedFile],
       });
     });
 
@@ -390,7 +407,7 @@ describe('FileHandlers', () => {
 
       expect(result).toEqual({
         success: true,
-        data: mockSidecarFile,
+        data: [mockSidecarFile],
       });
     });
 
@@ -435,10 +452,8 @@ describe('FileHandlers', () => {
 
       expect(result).toEqual({
         success: false,
-        error: {
-          code: 'UPLOAD_FAILED',
-          message: 'Storage error',
-        },
+        data: [],
+        failed: [{ filename: 'test.jpg', code: 'UPLOAD_FAILED' }],
       });
     });
   });

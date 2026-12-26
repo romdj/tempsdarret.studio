@@ -19,15 +19,6 @@ export interface ArchiveDocument extends Omit<ArchiveModel, 'id' | 'createdAt' |
   updatedAt: Date;
 }
 
-// Chunk document interface for on-demand GridFS (ADR-027)
-export interface ChunkDocument extends Document {
-  fileId: string;
-  chunkIndex: number;
-  data: Buffer;
-  createdAt: Date;
-  expiresAt: Date;
-}
-
 // File schema following ADR-027: Direct Filesystem + MongoDB Metadata
 const fileSchema = new Schema<FileDocument>({
   _id: { type: String, required: true }, // UUID, also used to name the stored file
@@ -90,17 +81,6 @@ const archiveSchema = new Schema<ArchiveDocument>({
   collection: 'archives'
 });
 
-// Chunk schema for on-demand GridFS (ADR-027: 24-hour TTL)
-const chunkSchema = new Schema<ChunkDocument>({
-  fileId: { type: String, required: true, index: true },
-  chunkIndex: { type: Number, required: true },
-  data: { type: Buffer, required: true },
-  createdAt: { type: Date, default: Date.now },
-  expiresAt: { type: Date, required: true, index: { expireAfterSeconds: 0 } },
-}, {
-  collection: 'file_chunks'
-});
-
 // Indexes for performance
 fileSchema.index({ shootId: 1, type: 1 });
 fileSchema.index({ processingStatus: 1, createdAt: -1 });
@@ -110,8 +90,6 @@ fileSchema.index({ createdAt: -1 });
 archiveSchema.index({ shootId: 1, type: 1 });
 archiveSchema.index({ expiresAt: 1 }); // For cleanup
 archiveSchema.index({ status: 1, createdAt: -1 });
-
-chunkSchema.index({ fileId: 1, chunkIndex: 1 }, { unique: true });
 
 // Pre-save middleware for storage path generation
 fileSchema.pre('save', function(next) {
@@ -130,16 +108,6 @@ archiveSchema.pre('save', function(next) {
   if (this.isNew && !this.expiresAt) {
     const expiration = new Date();
     expiration.setDate(expiration.getDate() + 7);
-    this.expiresAt = expiration;
-  }
-  next();
-});
-
-// Set TTL for chunks (24 hours as per ADR-027)
-chunkSchema.pre('save', function(next) {
-  if (this.isNew && !this.expiresAt) {
-    const expiration = new Date();
-    expiration.setHours(expiration.getHours() + 24);
     this.expiresAt = expiration;
   }
   next();
@@ -192,7 +160,6 @@ function transformArchiveDocument(doc: ArchiveDocument): ArchiveModel {
 export {
   fileSchema,
   archiveSchema,
-  chunkSchema,
   transformFileDocument,
   transformArchiveDocument,
 };
@@ -200,4 +167,3 @@ export {
 // Model type exports
 export type FileModelType = Model<FileDocument>;
 export type ArchiveModelType = Model<ArchiveDocument>;
-export type ChunkModelType = Model<ChunkDocument>;

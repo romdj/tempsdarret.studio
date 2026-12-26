@@ -28,8 +28,8 @@ describe('File upload over HTTP', () => {
 
   const upload = async (jpeg: Buffer, name?: string): Promise<string> => {
     const res = await postPhoto('shoot-1', jpeg, name);
-    expect(res.json(), res.body).toMatchObject({ success: true, data: { shootId: 'shoot-1' } });
-    return res.json().data.id as string;
+    expect(res.json(), res.body).toMatchObject({ success: true, data: [{ shootId: 'shoot-1' }] });
+    return res.json().data[0].id as string;
   };
 
   const jpegOf = (width: number, height: number, orientation?: number): Promise<Buffer> =>

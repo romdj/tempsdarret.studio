@@ -19,13 +19,12 @@ export async function createServer(): Promise<FastifyInstance> {
 
   // Register multipart plugin for file uploads
   await fastify.register(multipart, {
-    attachFieldsToBody: true,
+    throwFileSizeLimit: false,
     limits: {
       fieldNameSize: 100,
       fieldSize: 1024 * 1024, // 1MB for form fields
       fields: 10,
-      fileSize: 1024 * 1024 * 1024, // 1GB for files
-      files: 10,
+      parts: Infinity,
     },
   });
 

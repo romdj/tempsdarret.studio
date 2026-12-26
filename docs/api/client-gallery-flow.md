@@ -28,13 +28,24 @@ cookie. Images need the cookie, since an `<img>` cannot send a header.
 | Call | Who |
 |---|---|
 | `POST /shoots` `{ title, clientEmail, photographerId, scheduledDate?, location? }` | photographer; invites the client |
-| `POST /files` (multipart: `shootId`, `file`) | photographer |
+| `POST /files` (multipart: `shootId`, optional repeated `tags`, then one or more `file` parts) | photographer |
 | `PATCH /shoots/:id` `{ "status": "delivered" }` | photographer; opens the gallery and emails a fresh link |
 | `GET /shoots/:id/gallery` | client, once delivered; photographer, always |
 | `PUT` / `DELETE /shoots/:id/favourites/:photoId` | client or photographer |
 | `GET /files/:photoId/download?resolution=thumb\|medium\|high` | client; without `resolution`, the original |
 | `POST /files/archives` `{ shootId, type: "jpeg"\|"raw"\|"complete", fileIds? }` | client; the whole gallery, or a selection such as the favourites |
 | `GET /files/archives/:id/download` | client; `404` until the ZIP is ready |
+
+Send all fields before the first file. A missing or late `shootId` or late
+`tags` returns `400 SHOOT_ID_FIRST`. A form without files returns `400 INVALID_FILE`.
+
+The gateway accepts up to 1 GiB per request, so a page sends a whole shoot in batches.
+
+- `201` returns `{ success: true, data: FileModel[] }`, even for a single file.
+- `207` returns `{ success: false, data: FileModel[], failed: [{ filename, code }] }`.
+  Completed files stay saved. Retry only the failed files.
+- `413` uses the same response with empty `data` when every file exceeds the
+  1 GiB per-file limit (`FILE_TOO_LARGE`).
 
 The gallery answers `{ data: { shoot, viewer, photos: [{ id, shootId, filename, width, height, isFavourite }] } }`,
 in shooting order. `width` and `height` are those of the largest web version. `viewer` is

@@ -91,11 +91,17 @@ export class ProcessingService {
     const inputPath = this.storageService.resolvePath(storagePath);
     
     try {
-      // Read file buffer for EXIF extraction
-      const buffer = await fs.readFile(inputPath);
+      const input = await fs.open(inputPath, 'r');
+      const buffer = Buffer.alloc(1024 * 1024);
+      let bytesRead;
+      try {
+        ({ bytesRead } = await input.read(buffer));
+      } finally {
+        await input.close();
+      }
       
       // Extract EXIF data
-      const parser = ExifParserFactory.create(buffer);
+      const parser = ExifParserFactory.create(buffer.subarray(0, bytesRead));
       const result = parser.parse();
       
       // Get image dimensions using Sharp

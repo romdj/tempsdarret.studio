@@ -3,6 +3,7 @@
  * HTTP request handlers implementing ADR-026 download progress requirements
  */
 
+import { finished } from 'node:stream/promises';
 import { FastifyRequest, FastifyReply } from 'fastify';
 import { canAccessShoot, sessionOf, type Session } from '@tempsdarret/shared/auth';
 import { isGuest } from '../persistence/guests.js';
@@ -20,15 +21,13 @@ import {
   Resolution,
   VARIANT_RESOLUTIONS
 } from '../shared/contracts/files.api.js';
+import { config } from '../config/index.js';
+import { FileTooLargeError } from '../services/StorageService.js';
+import { disposition, downloadRange } from './download.js';
 
-export interface FileUploadMultipart {
-  file: {
-    data: Buffer;
-    filename: string;
-    mimetype: string;
-  };
-  shootId: string;
-  tags?: string[];
+interface UploadFailure {
+  filename: string;
+  code: 'FILE_TOO_LARGE' | 'UPLOAD_FAILED';
 }
 
 const isResolution = (value: string): value is Resolution =>
@@ -67,53 +66,61 @@ export class FileHandlers {
     private readonly archiveService: ArchiveService
   ) {}
 
-  /**
-   * Upload file handler
-   */
-  async uploadFile(
-    request: FastifyRequest<{ Body: FileUploadMultipart }>,
-    reply: FastifyReply
-  ): Promise<SuccessResponse<FileModel> | ApiError> {
-    try {
-      const { file, shootId, tags } = request.body;
+  async uploadFile(request: FastifyRequest, reply: FastifyReply): Promise<
+    SuccessResponse<FileModel[]> | ApiError |
+    { success: false; data: FileModel[]; failed: UploadFailure[] }
+  > {
+    const data: FileModel[] = [];
+    const failed: UploadFailure[] = [];
+    let shootId = '';
+    const tags: string[] = [];
+    let started = false;
+    const wrongOrder = (): ApiError => {
+      reply.code(400);
+      return { success: false, error: { code: 'SHOOT_ID_FIRST', message: 'Send shootId and tags before files' } };
+    };
 
-      if (!file?.data) {
-        reply.code(400);
-        return {
-          success: false,
-          error: {
-            code: 'INVALID_FILE',
-            message: 'File data and filename are required',
-          },
-        };
+    if (request.isMultipart()) {
+      try {
+        for await (const part of request.parts({ limits: { fileSize: config.storage.maxFileSize } })) {
+          if (part.type === 'field') {
+            if (started && (part.fieldname === 'shootId' || part.fieldname === 'tags')) {return wrongOrder();}
+            if (part.fieldname === 'shootId') {shootId = String(part.value);}
+            if (part.fieldname === 'tags') {tags.push(String(part.value));}
+            continue;
+          }
+          if (!shootId) {return wrongOrder();}
+          if (!started && !await shootExists(shootId)) {return shootNotFound(reply);}
+          started = true;
+          try {
+            data.push(await this.fileService.uploadFile({
+              fileData: part.file, originalName: part.filename, mimeType: part.mimetype, shootId, tags
+            }));
+          } catch (error) {
+            part.file.resume();
+            failed.push({
+              filename: part.filename,
+              code: error instanceof FileTooLargeError ? 'FILE_TOO_LARGE' : 'UPLOAD_FAILED'
+            });
+          }
+        }
+      } finally {
+        // A refused upload is still arriving: answer once it is in, or the browser hangs
+        request.raw.unpipe();
+        request.raw.resume();
+        await finished(request.raw).catch(() => undefined);
       }
-
-      if (!await shootExists(shootId)) {
-        return shootNotFound(reply);
-      }
-
-      const fileModel = await this.fileService.uploadFile({
-        fileData: file.data,
-        originalName: file.filename,
-        mimeType: file.mimetype,
-        shootId,
-        tags,
-      });
-
-      return {
-        success: true,
-        data: fileModel,
-      };
-    } catch (error) {
-      reply.code(500);
-      return {
-        success: false,
-        error: {
-          code: 'UPLOAD_FAILED',
-          message: error instanceof Error ? error.message : 'Failed to upload file',
-        },
-      };
     }
+    if (!started) {
+      reply.code(400);
+      return { success: false, error: { code: 'INVALID_FILE', message: 'File data and filename are required' } };
+    }
+    if (failed.length) {
+      reply.code(!data.length && failed.every(f => f.code === 'FILE_TOO_LARGE') ? 413 : 207);
+      return { success: false, data, failed };
+    }
+    reply.code(201);
+    return { success: true, data };
   }
 
   /**
@@ -244,36 +251,18 @@ export class FileHandlers {
         return;
       }
 
-      // Handle range requests for resumable downloads
-      const rangeHeader = request.headers.range;
-      let start = 0;
-      let end = stats.size - 1;
-      let statusCode = 200;
-
-      if (rangeHeader) {
-        const ranges = rangeHeader.replace(/bytes=/, '').split('-');
-        start = parseInt(ranges[0], 10) || 0;
-        end = parseInt(ranges[1], 10) || stats.size - 1;
-        statusCode = 206;
-
-        reply.header('Content-Range', `bytes ${start}-${end}/${stats.size}`);
-        reply.header('Content-Length', (end - start + 1).toString());
-      } else {
-        // ✅ CRITICAL: Always include Content-Length for progress indication (ADR-026)
-        reply.header('Content-Length', stats.size.toString());
+      const etag = `"${fileId}-${stats.size}-${stats.mtimeMs}"`;
+      const range = downloadRange(request.headers, reply, stats.size, etag);
+      if (range === null) {
+        reply.send();
+        return;
       }
-
-      // Set required headers per ADR-026
       const isOriginal = resolution === 'original';
       reply.header('Content-Type', isOriginal ? file.mimeType || 'application/octet-stream' : 'image/jpeg');
-      reply.header('Content-Disposition', `attachment; filename="${file.filename}"`);
-      reply.header('Accept-Ranges', 'bytes'); // Enable resume capability
+      reply.header('Content-Disposition', disposition(file.filename));
       reply.header('Cache-Control', 'private, max-age=0'); // Prevent caching large files
       
-      reply.code(statusCode);
-
-      // Create appropriate stream based on file size
-      const stream = await this.fileService.createDownloadStream(fileId, { start, end }, resolution);
+      const stream = await this.fileService.createDownloadStream(fileId, range, resolution);
       // Awaiting the reply keeps Fastify from ending the response before the
       // stream has been sent.
       await reply.send(stream);

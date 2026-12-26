@@ -199,8 +199,7 @@ describe.skip('File Service Integration Tests', () => {
       expect(response.body.toString()).toBe('test '); // First 5 bytes
     });
 
-    it('should handle large file download with chunking', async () => {
-      // Create a large test file (>25MB) to test chunking
+    it('should handle large file download from disk', async () => {
       const largeBuffer = Buffer.alloc(30 * 1024 * 1024, 'x'); // 30MB file
 
       const uploadResponse = await request(app.server)

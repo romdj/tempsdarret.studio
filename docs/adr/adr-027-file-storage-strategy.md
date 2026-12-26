@@ -4,6 +4,11 @@
 
 Accepted
 
+**2026-12-26 update.** Originals and web sizes now stream directly from disk.
+Disk streams already support byte ranges, so copying large files into MongoDB
+added storage and delayed the first download. MongoDB keeps metadata and
+processing status. This supersedes the chunk storage and expiry steps below.
+
 ## Date
 
 2025-08-17

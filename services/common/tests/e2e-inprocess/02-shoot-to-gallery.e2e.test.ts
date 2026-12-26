@@ -179,15 +179,19 @@ describe('E2E: shoot → email → gallery → favourite → download', () => {
     });
 
     // Two photos are uploaded; the client sees nothing yet
+    const form = new FormData();
+    form.append('shootId', shootId);
     for (const [filename, width] of [['DSC_10.jpg', 3000], ['DSC_9.jpg', 1000]] as const) {
       const jpeg: Buffer = await sharp({
         create: { width, height: 800, channels: 3, background: '#a0522d' }
       }).jpeg().toBuffer();
-      const form = new FormData();
-      form.append('shootId', shootId);
       form.append('file', new Blob([new Uint8Array(jpeg)], { type: 'image/jpeg' }), filename);
-      expect((await call('file', 'POST', '/files', studio.accessToken, form)).ok).toBe(true);
     }
+    const uploaded = await call('file', 'POST', '/files', studio.accessToken, form);
+    expect(uploaded.status).toBe(201);
+    expect(await uploaded.json()).toMatchObject({
+      success: true, data: [{ filename: 'DSC_10.jpg' }, { filename: 'DSC_9.jpg' }]
+    });
     await eventually(async () => {
       const preview = await call('shoot', 'GET', `/shoots/${shootId}/gallery`, studio.accessToken);
       expect((await preview.json() as Json).data.photos).toHaveLength(2);

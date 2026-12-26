@@ -11,11 +11,10 @@ export interface FileServiceConfig {
   kafkaBrokers: string[];
   storage: {
     basePath: string;
-    chunkSize: number;
-    largeFileThreshold: number;
-    chunkTTLHours: number;
+    maxFileSize: number;
   };
   processing: {
+    concurrency: number;
     enableMetadataExtraction: boolean;
     maxProcessingTimeMs: number;
   };
@@ -32,6 +31,8 @@ export interface FileServiceConfig {
 const service = getServiceConfig('file-service');
 const storageRoot = process.env.STORAGE_PATH ?? '/data';
 
+const concurrency = Number(process.env['PROCESSING_CONCURRENCY']);
+
 export const config: FileServiceConfig = {
   port: service.port,
   mongoUrl: service.mongoUri,
@@ -39,14 +40,13 @@ export const config: FileServiceConfig = {
 
   // Storage configuration per ADR-027
   storage: {
+    maxFileSize: 1024 ** 3,
     basePath: process.env.STORAGE_BASE_PATH ?? `${storageRoot}/files`,
-    chunkSize: parseInt(process.env.CHUNK_SIZE ?? '261120'), // 255KB (GridFS default)
-    largeFileThreshold: parseInt(process.env.LARGE_FILE_THRESHOLD ?? '26214400'), // 25MB
-    chunkTTLHours: parseInt(process.env.CHUNK_TTL_HOURS ?? '24'), // 24 hours
   },
 
   // Processing configuration
   processing: {
+    concurrency: Number.isSafeInteger(concurrency) && concurrency > 0 ? concurrency : 2,
     enableMetadataExtraction: process.env.ENABLE_METADATA_EXTRACTION !== 'false',
     maxProcessingTimeMs: parseInt(process.env.MAX_PROCESSING_TIME_MS ?? '30000'), // 30 seconds
   },
