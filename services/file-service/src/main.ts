@@ -8,7 +8,8 @@ import { FastifyInstance } from 'fastify';
 import mongoose from 'mongoose';
 import { config } from './config/index.js';
 import { createServer } from './server.js';
-import { FileHandlers } from './handlers/FileHandlers.js';
+import { FileHandlers, FileUploadMultipart } from './handlers/FileHandlers.js';
+import { parseMultipartBody } from './handlers/multipart-body.js';
 import { FileService } from './services/FileService.js';
 import { StorageService } from './services/StorageService.js';
 import { ProcessingService } from './services/ProcessingService.js';
@@ -110,7 +111,7 @@ async function setupRoutes(
   handlers: FileHandlers
 ): Promise<void> {
   // File operations
-  fastify.post('/files', handlers.uploadFile.bind(handlers));
+  fastify.post<{ Body: FileUploadMultipart }>('/files', { preHandler: parseMultipartBody }, handlers.uploadFile.bind(handlers));
   fastify.get('/files', handlers.listFiles.bind(handlers));
   fastify.get('/files/:fileId', handlers.getFile.bind(handlers));
   fastify.get('/files/:fileId/download', handlers.downloadFile.bind(handlers));

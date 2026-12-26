@@ -93,6 +93,7 @@ export class FileService {
     // Create database record
     const fileDoc = new this.fileModel({
       _id: fileId,
+      filename: data.originalName,
       ...createDTO,
     });
 

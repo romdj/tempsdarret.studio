@@ -207,7 +207,9 @@ export class FileHandlers {
 
       // Create appropriate stream based on file size
       const stream = await this.fileService.createDownloadStream(fileId, { start, end });
-      reply.send(stream);
+      // Awaiting the reply keeps Fastify from ending the response before the
+      // stream has been sent.
+      await reply.send(stream);
 
     } catch (error) {
       // eslint-disable-next-line no-console
@@ -359,7 +361,9 @@ export class FileHandlers {
 
       // Get archive download stream
       const stream = await this.archiveService.createArchiveDownloadStream(archiveId);
-      reply.send(stream);
+      // Awaiting the reply keeps Fastify from ending the response before the
+      // stream has been sent.
+      await reply.send(stream);
 
     } catch (error) {
       // eslint-disable-next-line no-console
