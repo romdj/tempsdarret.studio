@@ -271,7 +271,7 @@ describe('Notification Service Performance Tests', () => {
   describe('event processing performance', () => {
     it('should process high-volume events efficiently', async () => {
       const eventCount = 100;
-      const batchEvents = generateBatchEvents(eventCount, 'invitation');
+      const batchEvents = generateBatchEvents(eventCount);
       
       // Mock email service for performance test
       const mockEmailService = {
@@ -329,7 +329,7 @@ describe('Notification Service Performance Tests', () => {
       const batchTimes: number[] = [];
       
       for (let batch = 0; batch < batchCount; batch++) {
-        const batchEvents = generateBatchEvents(batchSize, 'invitation');
+        const batchEvents = generateBatchEvents(batchSize);
         
         const batchStartTime = Date.now();
         

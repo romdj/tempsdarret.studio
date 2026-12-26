@@ -8,6 +8,7 @@ export const InvitationSchema = z.object({
   id: z.string(),
   shootId: z.string(),
   clientEmail: z.string().email(),
+  shootTitle: z.string().optional(),
   status: InvitationStatusSchema,
   sentAt: z.date().optional(),
   createdAt: z.date(),
@@ -15,11 +16,18 @@ export const InvitationSchema = z.object({
 });
 export type Invitation = z.infer<typeof InvitationSchema>;
 
+export const MagicLinkRoleSchema = z.enum(['client', 'photographer']);
+export type MagicLinkRole = z.infer<typeof MagicLinkRoleSchema>;
+
+export const MagicLinkErrorCodeSchema = z.enum(['EXPIRED', 'USED', 'REPLACED', 'INVALID']);
+export type MagicLinkErrorCode = z.infer<typeof MagicLinkErrorCodeSchema>;
+
 export const MagicLinkSchema = z.object({
   id: z.string(),
   token: z.string(),
-  shootId: z.string(),
+  shootId: z.string().optional(),
   clientEmail: z.string().email(),
+  role: MagicLinkRoleSchema,
   expiresAt: z.date(),
   isActive: z.boolean(),
   accessCount: z.number().int().min(0),
@@ -32,14 +40,16 @@ export type MagicLink = z.infer<typeof MagicLinkSchema>;
 export const CreateInvitationRequestSchema = z.object({
   shootId: z.string(),
   clientEmail: z.string().email(),
+  shootTitle: z.string().optional(),
   status: InvitationStatusSchema.default('pending')
 });
 export type CreateInvitationRequest = z.infer<typeof CreateInvitationRequestSchema>;
 
 export const CreateMagicLinkRequestSchema = z.object({
   token: z.string(),
-  shootId: z.string(),
+  shootId: z.string().optional(),
   clientEmail: z.string().email(),
+  role: MagicLinkRoleSchema,
   expiresAt: z.date(),
   isActive: z.boolean(),
   accessCount: z.number().int().min(0).default(0)
@@ -55,15 +65,14 @@ export const InvitationQuerySchema = z.object({
   shootId: z.string().optional(),
   status: InvitationStatusSchema.optional(),
   clientEmail: z.string().email().optional(),
-  limit: z.number().int().positive().max(100).default(20)
+  limit: z.coerce.number().int().positive().max(100).default(20)
 });
 export type InvitationQuery = z.infer<typeof InvitationQuerySchema>;
 
-export const MagicLinkGenerationRequestSchema = z.object({
-  shootId: z.string(),
+export const MagicLinkRequestSchema = z.object({
   email: z.string().email()
 });
-export type MagicLinkGenerationRequest = z.infer<typeof MagicLinkGenerationRequestSchema>;
+export type MagicLinkRequest = z.infer<typeof MagicLinkRequestSchema>;
 
 export const MagicLinkValidationRequestSchema = z.object({
   token: z.string(),
@@ -74,7 +83,9 @@ export type MagicLinkValidationRequest = z.infer<typeof MagicLinkValidationReque
 export const AuthResponseSchema = z.object({
   success: z.boolean(),
   clientEmail: z.string().email(),
-  shootId: z.string(),
+  role: MagicLinkRoleSchema,
+  shootId: z.string().optional(),
+  shootIds: z.array(z.string()),
   accessToken: z.string(),
   expiresIn: z.number().int().positive()
 });

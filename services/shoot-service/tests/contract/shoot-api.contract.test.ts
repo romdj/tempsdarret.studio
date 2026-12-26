@@ -1,3 +1,4 @@
+import { signIn } from '@tempsdarret/shared/auth/testing';
 import { describe, it, expect, beforeAll, afterAll, beforeEach, vi } from 'vitest';
 import { FastifyInstance } from 'fastify';
 import { createServer } from '../../src/server';
@@ -24,6 +25,7 @@ describe('Shoot API Contract Tests', () => {
     });
     
     await app.ready();
+    await signIn(app);
   });
 
   afterAll(async () => {

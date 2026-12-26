@@ -7,6 +7,9 @@ import {
 } from '@tempsdarret/shared/schemas/portfolio.schema';
 import { ZodError } from 'zod';
 
+const isPhotographer = (request: FastifyRequest): boolean =>
+  request.session?.role === 'photographer';
+
 export class PortfolioHandlers {
   constructor(private readonly portfolioService: PortfolioService) {}
 
@@ -47,7 +50,8 @@ export class PortfolioHandlers {
     try {
       const portfolio = await this.portfolioService.getPortfolio(request.params.portfolioId);
 
-      if (portfolio === null) {
+      // By id only what is listed publicly; an unlisted portfolio needs its link
+      if (portfolio === null || (portfolio.visibility !== 'public' && !isPhotographer(request))) {
         return reply.code(404).send({
           code: 404,
           message: 'Portfolio not found'
@@ -72,7 +76,7 @@ export class PortfolioHandlers {
     try {
       const portfolio = await this.portfolioService.getPortfolioBySlug(request.params.urlSlug);
 
-      if (portfolio === null) {
+      if (portfolio === null || (portfolio.visibility === 'private' && !isPhotographer(request))) {
         return reply.code(404).send({
           code: 404,
           message: 'Portfolio not found'
@@ -139,6 +143,7 @@ export class PortfolioHandlers {
 
       const { portfolios, total } = await this.portfolioService.listPortfolios({
         ...request.query,
+        ...(!isPhotographer(request) && { visibility: 'public' as const }),
         page,
         limit
       });

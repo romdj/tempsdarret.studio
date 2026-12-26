@@ -34,10 +34,12 @@ export class ShootRepository {
   }
 
   async findMany(
-    query: ShootQuery
+    query: ShootQuery,
+    onlyIds?: string[]
   ): Promise<{ shoots: IShootDocument[]; total: number }> {
     // Build MongoDB filter
     const filter = {
+      ...(onlyIds && { id: { $in: onlyIds } }),
       ...(query.photographerId && { photographerId: query.photographerId }),
       ...(query.clientEmail && { clientEmail: query.clientEmail }),
       ...(query.status && { status: query.status }),

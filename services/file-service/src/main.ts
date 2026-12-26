@@ -5,10 +5,16 @@
 
 import { fileURLToPath } from 'node:url';
 import { FastifyInstance } from 'fastify';
+import { Kafka } from 'kafkajs';
 import mongoose from 'mongoose';
+import { z } from 'zod';
+import { KafkaConsumer, KafkaEventPublisher, type EventPublisher } from '@tempsdarret/shared/messaging';
 import { config } from './config/index.js';
 import { createServer } from './server.js';
-import { FileHandlers } from './handlers/FileHandlers.js';
+import { FileHandlers, FileUploadMultipart } from './handlers/FileHandlers.js';
+import { parseMultipartBody } from './handlers/multipart-body.js';
+import type { CreateArchiveRequest, FileQuery } from './shared/contracts/files.api.js';
+import { markDelivered } from './persistence/delivered-shoots.js';
 import { FileService } from './services/FileService.js';
 import { StorageService } from './services/StorageService.js';
 import { ProcessingService } from './services/ProcessingService.js';
@@ -22,19 +28,6 @@ import {
   ArchiveDocument,
   ChunkDocument 
 } from './shared/contracts/files.mongoose.js';
-
-// Mock Kafka producer - replace with actual implementation
-class MockEventProducer {
-  async publish(
-    topic: string,
-    key: string,
-    value: Record<string, unknown>,
-    headers?: Record<string, string>
-  ): Promise<void> {
-    // eslint-disable-next-line no-console
-    console.log(`[EVENT] ${topic}:${key}`, { type: value.eventType, headers });
-  }
-}
 
 async function connectDatabase(): Promise<{
   fileModel: mongoose.Model<FileDocument>;
@@ -66,7 +59,7 @@ async function setupServices(models: {
   fileModel: mongoose.Model<FileDocument>;
   archiveModel: mongoose.Model<ArchiveDocument>;
   chunkModel: mongoose.Model<ChunkDocument>;
-}): Promise<{
+}, eventPublisher: EventPublisher): Promise<{
   fileService: FileService;
   archiveService: ArchiveService;
   storageService: StorageService;
@@ -74,11 +67,10 @@ async function setupServices(models: {
   eventEmitter: EventEmitter;
 }> {
   // Initialize services
-  const eventProducer = new MockEventProducer();
-  const eventEmitter = new EventEmitter(eventProducer);
+  const eventEmitter = new EventEmitter(eventPublisher);
   
   const storageService = new StorageService(config.storage, models.chunkModel);
-  const processingService = new ProcessingService(config.processing);
+  const processingService = new ProcessingService(config.processing, storageService);
   const fileService = new FileService(
     models.fileModel,
     storageService,
@@ -110,19 +102,19 @@ async function setupRoutes(
   handlers: FileHandlers
 ): Promise<void> {
   // File operations
-  fastify.post('/files', handlers.uploadFile.bind(handlers));
-  fastify.get('/files', handlers.listFiles.bind(handlers));
-  fastify.get('/files/:fileId', handlers.getFile.bind(handlers));
-  fastify.get('/files/:fileId/download', handlers.downloadFile.bind(handlers));
+  fastify.post<{ Body: FileUploadMultipart }>('/files', { preHandler: parseMultipartBody }, handlers.uploadFile.bind(handlers));
+  fastify.get<{ Querystring: FileQuery }>('/files', { config: { access: 'client' } }, handlers.listFiles.bind(handlers));
+  fastify.get<{ Params: { fileId: string } }>('/files/:fileId', { config: { access: 'client' } }, handlers.getFile.bind(handlers));
+  fastify.get<{ Params: { fileId: string }; Querystring: { resolution?: string } }>('/files/:fileId/download', { config: { access: 'client' } }, handlers.downloadFile.bind(handlers));
   fastify.delete('/files/:fileId', handlers.deleteFile.bind(handlers));
 
   // Archive operations
-  fastify.post('/files/archives', handlers.createArchive.bind(handlers));
-  fastify.get('/files/archives/:archiveId', handlers.getArchive.bind(handlers));
-  fastify.get('/files/archives/:archiveId/download', handlers.downloadArchive.bind(handlers));
+  fastify.post<{ Body: CreateArchiveRequest }>('/files/archives', { config: { access: 'client' } }, handlers.createArchive.bind(handlers));
+  fastify.get<{ Params: { archiveId: string } }>('/files/archives/:archiveId', { config: { access: 'client' } }, handlers.getArchive.bind(handlers));
+  fastify.get<{ Params: { archiveId: string } }>('/files/archives/:archiveId/download', { config: { access: 'client' } }, handlers.downloadArchive.bind(handlers));
 
   // Health check
-  fastify.get('/health', async () => ({
+  fastify.get('/health', { config: { access: 'public' } }, async () => ({
     status: 'healthy',
     service: 'file-service',
     timestamp: new Date().toISOString(),
@@ -162,19 +154,25 @@ async function setupCleanupTasks(services: {
   }, 6 * 60 * 60 * 1000); // 6 hours
 }
 
+const noopPublisher: EventPublisher = {
+  publish: async () => undefined,
+  connect: async () => undefined,
+  disconnect: async () => undefined
+};
+
 /**
  * Builds the fully-routed file-service app (Mongo connected, services wired,
  * routes mounted) without starting the HTTP listener or the periodic cleanup
  * intervals. Importable by component tests so the real routes can be exercised
- * via `inject()` against an in-memory Mongo + temp storage dirs. The Kafka
- * producer is the in-process `MockEventProducer`, so no broker is needed.
+ * via `inject()` against an in-memory Mongo + temp storage dirs. Events go to
+ * the given publisher; without one they are dropped, so no broker is needed.
  */
-export async function buildApp(): Promise<{
+export async function buildApp(eventPublisher: EventPublisher = noopPublisher): Promise<{
   app: FastifyInstance;
   services: Awaited<ReturnType<typeof setupServices>>;
 }> {
   const models = await connectDatabase();
-  const services = await setupServices(models);
+  const services = await setupServices(models, eventPublisher);
   const handlers = new FileHandlers(services.fileService, services.archiveService);
   const app = await createServer();
   await setupRoutes(app, handlers);
@@ -186,7 +184,32 @@ async function main(): Promise<void> {
     // eslint-disable-next-line no-console
     console.log('Starting File Service...');
 
-    const { app: fastify, services } = await buildApp();
+    const kafka = new Kafka({ clientId: 'file-service', brokers: config.kafkaBrokers });
+    const eventPublisher = new KafkaEventPublisher(kafka);
+    await eventPublisher.connect();
+
+    const { app: fastify, services } = await buildApp(eventPublisher);
+
+    const consumer = new KafkaConsumer(kafka, 'file-service', {
+      'shoot.delivered': async (event) =>
+        markDelivered(z.object({ shootId: z.string() }).parse(event).shootId)
+    });
+    await consumer.start(['shoots']);
+
+    fastify.addHook('onClose', async () => {
+      await consumer.stop();
+      await eventPublisher.disconnect();
+      await mongoose.disconnect();
+    });
+
+    // Finish running requests, then release Kafka and Mongo
+    for (const signal of ['SIGINT', 'SIGTERM'] as const) {
+      process.once(signal, () => {
+        // eslint-disable-next-line no-console
+        console.log('Shutting down File Service...');
+        void fastify.close().then(() => process.exit(0));
+      });
+    }
 
     // Setup cleanup tasks
     setupCleanupTasks(services);
@@ -216,21 +239,6 @@ async function main(): Promise<void> {
     process.exit(1);
   }
 }
-
-// Handle graceful shutdown
-process.on('SIGINT', async () => {
-  // eslint-disable-next-line no-console
-  console.log('Shutting down File Service...');
-  await mongoose.disconnect();
-  process.exit(0);
-});
-
-process.on('SIGTERM', async () => {
-  // eslint-disable-next-line no-console
-  console.log('Shutting down File Service...');
-  await mongoose.disconnect();
-  process.exit(0);
-});
 
 // Only boot the service when run as the entrypoint (`node dist/main.js`), not
 // when imported by tests for `buildApp`.

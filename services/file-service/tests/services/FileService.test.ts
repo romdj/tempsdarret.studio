@@ -47,6 +47,7 @@ const mockStorageService = {
   getFileStats: vi.fn(),
   deleteFile: vi.fn(),
   deleteChunks: vi.fn(),
+  deleteVariants: vi.fn(),
   shouldUseChunking: vi.fn(),
   createChunksForFile: vi.fn(),
   createReadStream: vi.fn(),

@@ -1,120 +1,84 @@
 /**
  * Processing Service
- * Handles file processing tasks like thumbnail generation and metadata extraction
+ * Makes the web sizes of uploaded photos and reads their metadata
  */
 
+import fs from 'node:fs/promises';
+import path from 'node:path';
 import sharp from 'sharp';
 import { ExifParserFactory } from 'ts-exif-parser';
-import { FileModel } from '../shared/contracts/files.api.js';
+import { FileModel, VARIANT_RESOLUTIONS, VariantResolution } from '../shared/contracts/files.api.js';
+import { StorageService } from './StorageService.js';
 import { FileMetadataDTO } from '../shared/contracts/files.dto.js';
 
 export interface ProcessingConfig {
-  thumbnailSize: number;
-  thumbnailQuality: number;
   enableMetadataExtraction: boolean;
   maxProcessingTimeMs: number;
 }
 
-export class ProcessingService {
-  private readonly config: ProcessingConfig;
+// Longest side and JPEG quality of each web size (file-service.md)
+const VARIANT_SPECS: Record<VariantResolution, { size: number; quality: number }> = {
+  high: { size: 2400, quality: 85 },
+  medium: { size: 1200, quality: 80 },
+  thumb: { size: 400, quality: 70 },
+};
 
-  constructor(config: ProcessingConfig) {
-    this.config = config;
-  }
+export class ProcessingService {
+  constructor(
+    private readonly config: ProcessingConfig,
+    private readonly storageService: StorageService
+  ) {}
 
   /**
-   * Process file - generate thumbnails and extract metadata
+   * Make the web sizes of a photo and read its metadata. Throws when a JPEG or
+   * PNG cannot be read. RAW files keep only their original: sharp cannot decode
+   * them.
    */
   async processFile(file: FileModel): Promise<FileMetadataDTO> {
     const startTime = Date.now();
-    const metadata: FileMetadataDTO = {
+    const isImage = file.type === 'jpeg' || file.type === 'png';
+
+    const display = isImage ? await this.generateVariants(file) : undefined;
+    const extracted = isImage && this.config.enableMetadataExtraction
+      ? await this.extractMetadata(file.storagePath)
+      : {};
+
+    return {
+      ...extracted,
       processing: {
-        thumbnailGenerated: false,
-        metadataExtracted: false,
-        processingTime: 0,
-        processingErrors: [],
+        variants: display ? [...VARIANT_RESOLUTIONS] : [],
+        ...(display && { display }),
+        metadataExtracted: extracted.technical !== undefined,
+        processingTime: Date.now() - startTime,
       },
     };
-
-    try {
-      // Only process images and RAW files
-      if (this.shouldProcessFile(file.type)) {
-        
-        // Extract EXIF metadata for images
-        if (this.config.enableMetadataExtraction) {
-          try {
-            const exifData = await this.extractMetadata(file.storagePath);
-            metadata.exif = exifData.exif;
-            metadata.technical = exifData.technical;
-            if (metadata.processing) {
-              metadata.processing.metadataExtracted = true;
-            }
-          } catch (error) {
-            metadata.processing?.processingErrors?.push(
-              `Metadata extraction failed: ${error instanceof Error ? error.message : 'Unknown error'}`
-            );
-          }
-        }
-
-        // Generate thumbnail for images
-        if (file.type === 'jpeg' || file.type === 'png') {
-          try {
-            await this.generateThumbnail(file.storagePath, file.id);
-            if (metadata.processing) {
-              metadata.processing.thumbnailGenerated = true;
-            }
-            // TODO: Update file record with thumbnail URL
-          } catch (error) {
-            metadata.processing?.processingErrors?.push(
-              `Thumbnail generation failed: ${error instanceof Error ? error.message : 'Unknown error'}`
-            );
-          }
-        }
-      }
-
-      if (metadata.processing) {
-        metadata.processing.processingTime = Date.now() - startTime;
-      }
-      return metadata;
-
-    } catch (error) {
-      if (metadata.processing) {
-        metadata.processing.processingTime = Date.now() - startTime;
-        metadata.processing.processingErrors?.push(
-          `Processing failed: ${error instanceof Error ? error.message : 'Unknown error'}`
-        );
-      }
-      throw error;
-    }
   }
 
   /**
-   * Generate thumbnail for image file
+   * Write every web size next to the original, upright and never enlarged.
+   * Returns the dimensions of the largest one, so a page can reserve its space.
    */
-  async generateThumbnail(storagePath: string, fileId: string): Promise<string> {
-    const fs = await import('fs');
-    const path = await import('path');
-    
-    const inputPath = path.join('/data/files', storagePath);
-    const thumbnailDir = path.join('/data/thumbnails', path.dirname(storagePath));
-    const thumbnailPath = path.join(thumbnailDir, `${fileId}_thumb.jpg`);
+  private async generateVariants(file: FileModel): Promise<{ width: number; height: number }> {
+    const display = { width: 0, height: 0 };
+    const inputPath = this.storageService.resolvePath(file.storagePath);
 
-    // Ensure thumbnail directory exists
-    await fs.promises.mkdir(thumbnailDir, { recursive: true });
+    for (const resolution of VARIANT_RESOLUTIONS) {
+      const { size, quality } = VARIANT_SPECS[resolution];
+      const outputPath = this.storageService.resolvePath(
+        this.storageService.variantPath(file.id, resolution)
+      );
+      await fs.mkdir(path.dirname(outputPath), { recursive: true });
+      const { width, height } = await sharp(inputPath)
+        .rotate() // apply the camera's orientation flag before it is dropped
+        .resize(size, size, { fit: 'inside', withoutEnlargement: true })
+        .jpeg({ quality, progressive: true })
+        .toFile(outputPath);
+      if (width > display.width) {
+        Object.assign(display, { width, height });
+      }
+    }
 
-    // Generate thumbnail using Sharp
-    await sharp(inputPath)
-      .resize(this.config.thumbnailSize, this.config.thumbnailSize, {
-        fit: 'inside',
-        withoutEnlargement: true,
-      })
-      .jpeg({
-        quality: this.config.thumbnailQuality,
-        progressive: true,
-      })
-      .toFile(thumbnailPath);
-
-    return thumbnailPath;
+    return display;
   }
 
   /**
@@ -124,14 +88,11 @@ export class ProcessingService {
     exif?: FileMetadataDTO['exif'];
     technical?: FileMetadataDTO['technical'];
   }> {
-    const fs = await import('fs');
-    const path = await import('path');
-    
-    const inputPath = path.join('/data/files', storagePath);
+    const inputPath = this.storageService.resolvePath(storagePath);
     
     try {
       // Read file buffer for EXIF extraction
-      const buffer = await fs.promises.readFile(inputPath);
+      const buffer = await fs.readFile(inputPath);
       
       // Extract EXIF data
       const parser = ExifParserFactory.create(buffer);
@@ -184,68 +145,9 @@ export class ProcessingService {
       return { exif, technical };
       
     } catch (error) {
+      // eslint-disable-next-line no-console
       console.warn(`Failed to extract metadata from ${storagePath}:`, error);
       return {};
     }
-  }
-
-  /**
-   * Validate processing results
-   */
-  async validateFile(file: FileModel): Promise<boolean> {
-    try {
-      const fs = await import('fs');
-      const path = await import('path');
-      
-      const filePath = path.join('/data/files', file.storagePath);
-      const stats = await fs.promises.stat(filePath);
-      
-      // Basic validation
-      if (stats.size !== file.size) {
-        throw new Error(`File size mismatch: expected ${file.size}, got ${stats.size}`);
-      }
-
-      // Image-specific validation
-      if (file.type === 'jpeg' || file.type === 'png') {
-        const image = sharp(filePath);
-        const metadata = await image.metadata();
-        
-        if (!metadata.width || !metadata.height) {
-          throw new Error('Invalid image: missing dimensions');
-        }
-      }
-
-      return true;
-      
-    } catch (error) {
-      console.error(`File validation failed for ${file.id}:`, error);
-      return false;
-    }
-  }
-
-  /**
-   * Check if file should be processed
-   */
-  private shouldProcessFile(fileType: string): boolean {
-    return ['jpeg', 'png', 'raw'].includes(fileType);
-  }
-
-  /**
-   * Get processing queue status
-   */
-  async getProcessingStatus(): Promise<{
-    queueLength: number;
-    processing: number;
-    completed: number;
-    failed: number;
-  }> {
-    // This would integrate with a proper job queue in production
-    // For now, return mock data
-    return {
-      queueLength: 0,
-      processing: 0,
-      completed: 0,
-      failed: 0,
-    };
   }
 }

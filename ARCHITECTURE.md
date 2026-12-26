@@ -74,7 +74,7 @@ infrastructure/      # Docker, K8s, Kafka configurations
 - **Single source of truth** for all API interfaces  
 
 ### 4. Magic Link Authentication  
-- **JWT-based** tokens with 15-minute expiry  
+- **Single-use links** valid for 7 days, then a 90-day signed session (ADR-003)  
 - **Stateless** authentication (no session storage)  
 - **Email delivery** via configurable SMTP/service providers  
 
@@ -126,9 +126,9 @@ npm run test         # All tests
 
 ### Authentication Flow  
 1. User requests access with email  
-2. Magic link generated (JWT token)  
-3. Link sent via email (15min expiry)  
-4. User clicks → token validated → session created  
+2. Magic link generated (random token, hashed at rest)  
+3. Link sent via email (7 days to click, single use)  
+4. User clicks → token validated → 90-day session (JWT) created  
 5. Subsequent requests use JWT bearer token  
 
 ### File Access Control  

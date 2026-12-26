@@ -1,3 +1,4 @@
+import { signIn } from '@tempsdarret/shared/auth/testing';
 import { describe, it, expect, beforeAll, afterAll, afterEach, beforeEach, vi } from 'vitest';
 import { FastifyInstance } from 'fastify';
 import mongoose from 'mongoose';
@@ -25,6 +26,7 @@ describe('User API Contract Tests (TypeSpec Compliance)', () => {
     });
     
     await app.ready();
+    await signIn(app);
   });
 
   afterAll(async () => {

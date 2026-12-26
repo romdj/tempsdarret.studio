@@ -33,7 +33,7 @@ sequenceDiagram
 
   EB->>IS: Consume "user.created" or "user.verified" event  
   IS->>IS: Generate magic link token (64-char hex) 
-  IS->>IS: Set expiration (48 hours) 
+  IS->>IS: Set expiration (7 days) 
   IS->>IS: Invalidate/clear previous invitation (email)
   IS->>IS: Store invitation (email, shootId, token)
   IS->>EB: Publish "invite.created" event 

@@ -1,3 +1,4 @@
+import { signIn } from '@tempsdarret/shared/auth/testing';
 import { describe, it, expect, beforeAll, afterAll, beforeEach } from 'vitest';
 import type { PortfolioServiceApp } from '../../src/main.js';
 import { CreatePortfolioRequest, UpdatePortfolioRequest } from '@tempsdarret/shared/schemas/portfolio.schema';
@@ -17,6 +18,7 @@ describe('Portfolio API Integration Tests', () => {
     app = new PortfolioServiceApp();
     await app.start();
     server = app.getServer();
+    await signIn(server);
   });
 
   afterAll(async () => {

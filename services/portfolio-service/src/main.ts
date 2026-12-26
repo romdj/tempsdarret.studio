@@ -1,5 +1,7 @@
 import Fastify from 'fastify';
+import { fileURLToPath } from 'node:url';
 import { Kafka } from 'kafkajs';
+import { enforceAccess } from '@tempsdarret/shared/auth';
 import { appConfig } from './config/app.config.js';
 import { dbConnection } from './config/database.js';
 import { EventPublisher } from './shared/messaging/index.js';
@@ -19,6 +21,7 @@ class PortfolioServiceApp {
 
   constructor() {
     this.fastify = Fastify({ logger: true });
+    enforceAccess(this.fastify);
 
     this.kafka = new Kafka({
       clientId: 'portfolio-service',
@@ -53,7 +56,7 @@ class PortfolioServiceApp {
       registerGalleryRoutes(this.fastify, galleryHandlers);
 
       // Health check
-      this.fastify.get('/health', async () => {
+      this.fastify.get('/health', { config: { access: 'public' } }, async () => {
         return { status: 'ok', service: 'portfolio-service' };
       });
 
@@ -80,7 +83,7 @@ class PortfolioServiceApp {
 }
 
 // Start service if this file is run directly
-if (require.main === module) {
+if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const app = new PortfolioServiceApp();
 
   // Graceful shutdown

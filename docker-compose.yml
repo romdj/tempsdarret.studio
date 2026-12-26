@@ -91,6 +91,7 @@ services:
     container_name: user-service
     environment:
       NODE_ENV: production
+      JWT_SECRET: ${JWT_SECRET:?set JWT_SECRET in .env (openssl rand -hex 32)}
       PORT: 3002
       MONGODB_URI: mongodb://admin:admin_password@mongodb:27017/user-service?authSource=admin
       KAFKA_BROKERS: kafka:9092
@@ -119,7 +120,10 @@ services:
     container_name: invitation-service
     environment:
       NODE_ENV: production
+      JWT_SECRET: ${JWT_SECRET:?set JWT_SECRET in .env (openssl rand -hex 32)}
       PORT: 3003
+      STUDIO_EMAILS: ${STUDIO_EMAILS:?set STUDIO_EMAILS in .env to the address the photographer signs in with}
+      APP_BASE_URL: ${APP_BASE_URL:-http://localhost:5173}
       MONGODB_URI: mongodb://admin:admin_password@mongodb:27017/invitation-service?authSource=admin
       KAFKA_BROKERS: kafka:9092
       REDIS_URL: redis://redis:6379
@@ -145,6 +149,7 @@ services:
     container_name: portfolio-service
     environment:
       NODE_ENV: production
+      JWT_SECRET: ${JWT_SECRET:?set JWT_SECRET in .env (openssl rand -hex 32)}
       PORT: 3004
       MONGODB_URI: mongodb://admin:admin_password@mongodb:27017/portfolio-service?authSource=admin
       KAFKA_BROKERS: kafka:9092
@@ -171,6 +176,7 @@ services:
     container_name: shoot-service
     environment:
       NODE_ENV: production
+      JWT_SECRET: ${JWT_SECRET:?set JWT_SECRET in .env (openssl rand -hex 32)}
       PORT: 3005
       MONGODB_URI: mongodb://admin:admin_password@mongodb:27017/shoot-service?authSource=admin
       KAFKA_BROKERS: kafka:9092
@@ -197,6 +203,7 @@ services:
     container_name: file-service
     environment:
       NODE_ENV: production
+      JWT_SECRET: ${JWT_SECRET:?set JWT_SECRET in .env (openssl rand -hex 32)}
       PORT: 3006
       MONGODB_URI: mongodb://admin:admin_password@mongodb:27017/file-service?authSource=admin
       KAFKA_BROKERS: kafka:9092
@@ -226,11 +233,12 @@ services:
     container_name: notification-service
     environment:
       NODE_ENV: production
+      JWT_SECRET: ${JWT_SECRET:?set JWT_SECRET in .env (openssl rand -hex 32)}
       PORT: 3007
       MONGODB_URI: mongodb://admin:admin_password@mongodb:27017/notification-service?authSource=admin
       KAFKA_BROKERS: kafka:9092
       REDIS_URL: redis://redis:6379
-      RESEND_API_KEY: ${RESEND_API_KEY:-your_resend_api_key}
+      RESEND_API_KEY: ${RESEND_API_KEY:-}
       PAYLOAD_SECRET: ${PAYLOAD_SECRET:-your_payload_secret}
     depends_on:
       mongodb:
@@ -269,7 +277,7 @@ services:
       retries: 5
 
   kong-migration:
-    image: kong:3.7-alpine
+    image: kong:3.7
     container_name: kong-migration
     command: kong migrations bootstrap
     environment:
@@ -287,7 +295,7 @@ services:
     restart: on-failure
 
   kong:
-    image: kong:3.7-alpine
+    image: kong:3.7
     container_name: kong-gateway
     environment:
       KONG_DATABASE: postgres

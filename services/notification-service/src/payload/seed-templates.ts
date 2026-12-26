@@ -39,11 +39,11 @@ export const seedTemplates = async (): Promise<void> => {
           subject: '🔗 Access Your {{eventName}} Photos',
           text: `Hi {{clientName}},
 
-Your photos from {{eventName}} are ready for viewing and download.
+Here is your private link to the {{eventName}} gallery.
 
 Access your gallery: {{magicLinkUrl}}
 
-This link will expire on {{formatDate expirationDate}}.
+This link works once, until {{formatDate expirationDate}}, and keeps you signed in on that device.
 
 If you have any questions, simply reply to this email.
 
@@ -54,7 +54,7 @@ Best regards,
 <html>
 <head>
   <meta charset="utf-8">
-  <title>Your Photos Are Ready</title>
+  <title>Your Private Gallery</title>
   <style>
     body { 
       font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; 
@@ -132,7 +132,7 @@ Best regards,
     </div>
     
     <div class="header">
-      <h1>Your {{eventName}} Photos Are Ready!</h1>
+      <h1>Your {{eventName}} Gallery</h1>
     </div>
     
     <p style="font-size: 16px;">Hi <strong>{{clientName}}</strong>,</p>
@@ -144,7 +144,7 @@ Best regards,
     </div>
     
     <div class="info-box">
-      <p><strong>⏰ Important:</strong> This secure link will expire on <strong>{{formatDate expirationDate}}</strong>.</p>
+      <p><strong>⏰ Important:</strong> This secure link works once, until <strong>{{formatDate expirationDate}}</strong>, and keeps you signed in on that device.</p>
     </div>
     
     {{#if eventDate}}

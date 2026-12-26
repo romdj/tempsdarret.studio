@@ -1,0 +1,44 @@
+# From shoot to downloaded photos
+
+The main path through the backend, for anyone building a page on it. Every
+address goes through the gateway: `http://localhost:8000/api/v1` + the path below.
+The whole path is tested in
+`services/common/tests/e2e-inprocess/02-shoot-to-gallery.e2e.test.ts`.
+
+## Signing in (ADR-003)
+
+| Call | Who | Answer |
+|---|---|---|
+| `POST /magic-links` `{ "email" }` | anyone | Always `202`, whether or not the address is known. At most 3 links a minute per address. |
+| `GET /magic-links/:token` | anyone | `200` with `accessToken`, `expiresIn`, `role`, `shootId`, `shootIds` |
+
+The emailed link opens the website at `/auth/magic-link/:token`; that page makes
+the `GET` call. A link waits 7 days, works once, and signs the person in for 90
+days with all their shoots. A refused link answers `401` with a `code`:
+
+- `EXPIRED`, `USED`: offer to send a new one (`POST /magic-links`)
+- `REPLACED`: a newer email exists, look for that one
+- `INVALID`: unknown link
+
+Send the session as `Authorization: Bearer <accessToken>` or as an `auth_token`
+cookie. Images need the cookie, since an `<img>` cannot send a header.
+
+## The gallery
+
+| Call | Who |
+|---|---|
+| `POST /shoots` `{ title, clientEmail, photographerId, scheduledDate?, location? }` | photographer; invites the client |
+| `POST /files` (multipart: `shootId`, `file`) | photographer |
+| `PATCH /shoots/:id` `{ "status": "delivered" }` | photographer; opens the gallery and emails a fresh link |
+| `GET /shoots/:id/gallery` | client, once delivered; photographer, always |
+| `PUT` / `DELETE /shoots/:id/favourites/:photoId` | client or photographer |
+| `GET /files/:photoId/download?resolution=thumb\|medium\|high` | client; without `resolution`, the original |
+| `POST /files/archives` `{ shootId, type: "jpeg"\|"raw"\|"complete", fileIds? }` | client; the whole gallery, or a selection such as the favourites |
+| `GET /files/archives/:id/download` | client; `404` until the ZIP is ready |
+
+The gallery answers `{ data: { shoot, photos: [{ id, shootId, filename, width, height, isFavourite }] } }`,
+in shooting order. `width` and `height` are those of the largest web version.
+
+Until a shoot is delivered, its gallery and files answer the client as if they did
+not exist. RAW files have no web version, so they are not in the gallery, but they
+are in `raw` and `complete` ZIPs. Sidecars and Photoshop files never reach clients.

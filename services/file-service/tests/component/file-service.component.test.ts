@@ -1,3 +1,4 @@
+import { signIn } from '@tempsdarret/shared/auth/testing';
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import { FastifyInstance } from 'fastify';
 
@@ -17,6 +18,7 @@ describe('File Service Component', () => {
     const { buildApp } = await import('../../src/main.js');
     ({ app } = await buildApp());
     await app.ready();
+    await signIn(app);
   });
 
   afterAll(async () => {

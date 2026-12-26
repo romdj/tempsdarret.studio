@@ -1,5 +1,7 @@
 import { ShootRepository } from '../persistence/shoot.repository';
+import { PhotoRepository } from '../persistence/photo.repository';
 import { ShootCreatedPublisher } from '../events/publishers/shoot-created.publisher';
+import { ShootDeliveredPublisher } from '../events/publishers/shoot-delivered.publisher';
 import {
   CreateShootRequestSchema,
   UpdateShootRequestSchema,
@@ -13,7 +15,9 @@ import {
 export class ShootService {
   constructor(
     private readonly shootRepository: ShootRepository,
-    private readonly shootCreatedPublisher: ShootCreatedPublisher
+    private readonly shootCreatedPublisher: ShootCreatedPublisher,
+    private readonly shootDeliveredPublisher: ShootDeliveredPublisher,
+    private readonly photoRepository: PhotoRepository
   ) {}
 
   async createShoot(shootData: CreateShootRequest): Promise<Shoot> {
@@ -42,11 +46,22 @@ export class ShootService {
     // Validate update data
     const validatedData = UpdateShootRequestSchema.parse(updateData);
 
+    const previous = await this.shootRepository.findById(shootId);
     const updatedShoot = await this.shootRepository.updateById(shootId, validatedData);
-    return updatedShoot ? updatedShoot.toJSON() as unknown as Shoot : null;
+    if (!updatedShoot) {
+      return null;
+    }
+
+    const shoot = updatedShoot.toJSON() as unknown as Shoot;
+    // Only the change to delivered opens the gallery and emails the client
+    if (shoot.status === 'delivered' && previous?.status !== 'delivered') {
+      const totalPhotos = await this.photoRepository.countByShoot(shootId);
+      await this.shootDeliveredPublisher.publish(shoot, totalPhotos);
+    }
+    return shoot;
   }
 
-  async listShoots(query: ShootQuery): Promise<{
+  async listShoots(query: ShootQuery, onlyIds?: string[]): Promise<{
     shoots: Shoot[];
     total: number;
     page: number;
@@ -56,7 +71,7 @@ export class ShootService {
     // Validate query parameters (also resolves paging defaults)
     const validatedQuery = ShootQuerySchema.parse(query);
 
-    const { shoots, total } = await this.shootRepository.findMany(validatedQuery);
+    const { shoots, total } = await this.shootRepository.findMany(validatedQuery, onlyIds);
 
     return {
       shoots: shoots.map(shoot => shoot.toJSON() as unknown as Shoot),

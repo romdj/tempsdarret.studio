@@ -1,3 +1,4 @@
+import { signIn } from '@tempsdarret/shared/auth/testing';
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import type { PortfolioServiceApp } from '../../src/main.js';
 import { CreateGalleryRequest, AddGalleryImagesRequest } from '@tempsdarret/shared/schemas/portfolio.schema';
@@ -17,6 +18,7 @@ describe('Gallery API Integration Tests', () => {
     app = new PortfolioServiceApp();
     await app.start();
     server = app.getServer();
+    await signIn(server);
 
     // Create a test portfolio
     const portfolioResponse = await server.inject({

@@ -1,5 +1,6 @@
 import Fastify, { FastifyInstance } from 'fastify';
 import mongoose from 'mongoose';
+import { enforceAccess } from '@tempsdarret/shared/auth';
 import { MongoMemoryServer } from 'mongodb-memory-server';
 import { EventPublisherPort } from './shared/messaging';
 import { ShootService } from './services/shoot.service';
@@ -7,6 +8,10 @@ import { ShootHandlers } from './handlers/shoot.handlers';
 import { ShootRepository } from './persistence/shoot.repository';
 import { ShootCreatedPublisher } from './events/publishers/shoot-created.publisher';
 import { registerShootRoutes } from './handlers/shoot.routes';
+import { GalleryHandlers, registerGalleryRoutes } from './handlers/gallery.handlers';
+import { GalleryService } from './services/gallery.service';
+import { PhotoRepository } from './persistence/photo.repository';
+import { ShootDeliveredPublisher } from './events/publishers/shoot-delivered.publisher';
 
 /**
  * A publisher that swallows events. Used when the server is built without a
@@ -29,7 +34,6 @@ export interface CreateServerOptions {
   mongoUrl?: string;
   kafkaConfig?: { clientId: string; brokers: string[] };
   eventPublisher?: EventPublisherPort;
-  shootService?: ShootService;
 }
 
 /**
@@ -42,18 +46,24 @@ export async function createServer(
   options: CreateServerOptions = {}
 ): Promise<FastifyInstance> {
   const fastify = Fastify({ logger: options.logger ?? false });
+  enforceAccess(fastify);
 
   const memoryServer = await connectMongo(options.mongoUrl);
 
-  const shootService =
-    options.shootService ??
-    new ShootService(
-      new ShootRepository(),
-      new ShootCreatedPublisher(options.eventPublisher ?? new NoopEventPublisher())
-    );
+  const eventPublisher = options.eventPublisher ?? new NoopEventPublisher();
+  const photoRepository = new PhotoRepository();
+  const shootService = new ShootService(
+    new ShootRepository(),
+    new ShootCreatedPublisher(eventPublisher),
+    new ShootDeliveredPublisher(eventPublisher),
+    photoRepository
+  );
 
-  const shootHandlers = new ShootHandlers(shootService);
-  registerShootRoutes(fastify, shootHandlers);
+  registerShootRoutes(fastify, new ShootHandlers(shootService));
+  registerGalleryRoutes(
+    fastify,
+    new GalleryHandlers(shootService, new GalleryService(photoRepository))
+  );
 
   if (memoryServer) {
     fastify.addHook('onClose', async () => {

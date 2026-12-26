@@ -98,12 +98,12 @@ describe('E2E: Shoot Creation and Invitation Flow', () => {
         expirationDate: expect.any(String)
       });
 
-      // Verify magic link expiry (48h per ADR-003 + sequence diagram)
+      // Verify magic link expiry (7 days per ADR-003)
       const tokenExpiry = new Date(invitationCreatedEvent.expirationDate);
       const now = new Date();
       const timeDiff = tokenExpiry.getTime() - now.getTime();
-      expect(timeDiff).toBeGreaterThan(47 * 60 * 60 * 1000); // ~47 hours (48h - processing time)
-      expect(timeDiff).toBeLessThanOrEqual(48 * 60 * 60 * 1000); // 48 hours max
+      expect(timeDiff).toBeGreaterThan((7 * 24 - 1) * 60 * 60 * 1000); // allowing processing time
+      expect(timeDiff).toBeLessThanOrEqual(7 * 24 * 60 * 60 * 1000);
 
       // Step 5: Notification Service processes invitation event
       // EB->>NS: Consume "invitation.created" event

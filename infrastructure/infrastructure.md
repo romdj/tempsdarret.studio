@@ -234,7 +234,6 @@ ufw enable
 NODE_ENV=production
 JWT_SECRET=your-secure-jwt-secret
 DB_PASSWORD=your-secure-db-password
-MAGIC_LINK_SECRET=your-magic-link-secret
 SSL_EMAIL=your-email@domain.com
 ```
 

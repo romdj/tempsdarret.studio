@@ -1,6 +1,7 @@
 import { FastifyRequest, FastifyReply } from 'fastify';
 import { ShootService } from '../services/shoot.service';
 import { CreateShootRequest, UpdateShootRequest, ShootQuery } from '@tempsdarret/shared/schemas/shoot.schema';
+import { canAccessShoot, sessionOf } from '@tempsdarret/shared/auth';
 import { ZodError } from 'zod';
 
 export class ShootHandlers {
@@ -45,7 +46,8 @@ export class ShootHandlers {
     try {
       const shoot = await this.shootService.getShoot(request.params.shootId);
 
-      if (!shoot) {
+      // Same answer for a missing shoot and someone else's
+      if (!shoot || !canAccessShoot(sessionOf(request), shoot.id)) {
         reply.code(404).send({
           code: 404,
           message: 'Shoot not found'
@@ -117,8 +119,12 @@ export class ShootHandlers {
     reply: FastifyReply
   ): Promise<void> {
     try {
+      const session = sessionOf(request);
       const { shoots, total, page, limit, totalPages } =
-        await this.shootService.listShoots(request.query);
+        await this.shootService.listShoots(
+          request.query,
+          session.role === 'client' ? session.shootIds : undefined
+        );
 
       reply.send({
         data: shoots,

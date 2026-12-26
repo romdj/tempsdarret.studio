@@ -1,5 +1,10 @@
 import { Schema, model, Document, Types } from 'mongoose';
+import { z } from 'zod';
 import { Invitation, MagicLink } from './invites.dto';
+
+// Same rule as the request DTOs, so an address accepted by the API or an event
+// can always be saved.
+const isEmail = (value: string): boolean => z.string().email().safeParse(value).success;
 
 // Invitation mongoose interface
 export interface InvitationDocument extends Omit<Invitation, 'id' | 'createdAt' | 'updatedAt'>, Document {
@@ -27,7 +32,10 @@ const invitationSchema = new Schema<InvitationDocument>({
     required: true,
     lowercase: true,
     trim: true,
-    match: [/^\w+([.-]?\w+)*@\w+([.-]?\w+)*(\.\w{2,3})+$/, 'Please enter a valid email']
+    validate: { validator: isEmail, message: 'Please enter a valid email' }
+  },
+  shootTitle: {
+    type: String
   },
   status: {
     type: String,
@@ -60,22 +68,30 @@ const magicLinkSchema = new Schema<MagicLinkDocument>({
     unique: true,
     index: true
   },
+  // Absent for the photographer, whose link is not about one shoot
   shootId: {
     type: String,
-    required: true,
     index: true
+  },
+  role: {
+    type: String,
+    enum: ['client', 'photographer'],
+    required: true,
+    default: 'client'
   },
   clientEmail: {
     type: String,
     required: true,
     lowercase: true,
     trim: true,
-    match: [/^\w+([.-]?\w+)*@\w+([.-]?\w+)*(\.\w{2,3})+$/, 'Please enter a valid email']
+    validate: { validator: isEmail, message: 'Please enter a valid email' }
   },
   expiresAt: {
     type: Date,
     required: true,
-    index: { expireAfterSeconds: 0 } // MongoDB TTL index
+    // Kept 30 days after expiry, so an old link can be reported as expired
+    // ("ask for a new one") instead of unknown.
+    index: { expireAfterSeconds: 30 * 24 * 60 * 60 }
   },
   isActive: {
     type: Boolean,

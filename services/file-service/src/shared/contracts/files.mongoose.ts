@@ -7,13 +7,13 @@ import { Schema, Document, Model } from 'mongoose';
 import { FileModel, ArchiveModel } from './files.api.js';
 
 // File document interface - extends Document but overrides createdAt/updatedAt as Date
-export interface FileDocument extends Omit<FileModel, 'id' | 'createdAt' | 'updatedAt'>, Document {
+export interface FileDocument extends Omit<FileModel, 'id' | 'createdAt' | 'updatedAt'>, Document<string> {
   createdAt: Date;
   updatedAt: Date;
 }
 
 // Archive document interface - extends Document but overrides date fields as Date
-export interface ArchiveDocument extends Omit<ArchiveModel, 'id' | 'createdAt' | 'updatedAt' | 'expiresAt'>, Document {
+export interface ArchiveDocument extends Omit<ArchiveModel, 'id' | 'createdAt' | 'updatedAt' | 'expiresAt'>, Document<string> {
   expiresAt: Date;
   createdAt: Date;
   updatedAt: Date;
@@ -30,6 +30,7 @@ export interface ChunkDocument extends Document {
 
 // File schema following ADR-027: Direct Filesystem + MongoDB Metadata
 const fileSchema = new Schema<FileDocument>({
+  _id: { type: String, required: true }, // UUID, also used to name the stored file
   filename: { type: String, required: true, index: true },
   type: { 
     type: String, 
@@ -67,6 +68,7 @@ const fileSchema = new Schema<FileDocument>({
 
 // Archive schema
 const archiveSchema = new Schema<ArchiveDocument>({
+  _id: { type: String, required: true }, // UUID, also used to name the ZIP
   shootId: { type: String, required: true, index: true },
   type: { 
     type: String, 
@@ -75,6 +77,7 @@ const archiveSchema = new Schema<ArchiveDocument>({
   },
   size: { type: Number, required: true, min: 0 },
   downloadUrl: { type: String, required: true },
+  includesPhotographerOnly: { type: Boolean, default: false },
   expiresAt: { type: Date, required: true, index: true },
   status: { 
     type: String, 
@@ -178,6 +181,7 @@ function transformArchiveDocument(doc: ArchiveDocument): ArchiveModel {
     type: doc.type,
     size: doc.size,
     downloadUrl: doc.downloadUrl,
+    includesPhotographerOnly: doc.includesPhotographerOnly,
     expiresAt: toISOString(doc.expiresAt),
     status: doc.status,
     createdAt: toISOString(doc.createdAt),

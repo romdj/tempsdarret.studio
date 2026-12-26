@@ -27,6 +27,12 @@ export interface FileUploadedData {
 
 export interface FileProcessedData {
   fileId: string;
+  shootId: string;
+  filename: string;
+  fileType: FileUploadedData['fileType'];
+  /** Size of the largest web version; absent when there is none */
+  width?: number;
+  height?: number;
   processingStatus: 'pending' | 'processing' | 'completed' | 'failed';
   processingDetails?: {
     thumbnailGenerated?: boolean;

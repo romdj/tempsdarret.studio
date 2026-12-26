@@ -95,8 +95,8 @@ Recorded during the same session (candidates for their own ADRs if they grow):
   topic; canonical event names use the `invitation.*` prefix (per the shared
   `@tempsdarret/events` package). The `invite.*` names were stale.
 - **Invitation magic-link expiry:** 48 hours (Scenario 1 + ADR-003), not the
-  15 minutes used by the removed variant. 15 minutes remains correct for auth
-  JWTs only.
+  15 minutes used by the removed variant. *Superseded on 2026-12-26: ADR-003 now
+  sets 7 days for the link and 90 days for the session.*
 - **Event-chain enrichment:** `user-service` (which owns user data) resolves
   photographer + client details and forwards shoot context so downstream
   services compose the invitation without direct service-to-service calls.

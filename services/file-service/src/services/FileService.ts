@@ -13,7 +13,8 @@ import {
   FileModel, 
   FileQuery,
   FileType,
-  ProcessingStatus 
+  ProcessingStatus,
+  Resolution
 } from '../shared/contracts/files.api.js';
 import {
   CreateFileDTO,
@@ -93,6 +94,7 @@ export class FileService {
     // Create database record
     const fileDoc = new this.fileModel({
       _id: fileId,
+      filename: data.originalName,
       ...createDTO,
     });
 
@@ -111,8 +113,10 @@ export class FileService {
       uploadedAt: fileModel.createdAt,
     });
 
-    // Start background processing for large files or specific types
-    this.startBackgroundProcessing(fileModel);
+    this.processInBackground(fileModel).catch((error: unknown) => {
+      // eslint-disable-next-line no-console
+      console.error(`Could not record processing of file ${fileId}:`, error);
+    });
 
     return fileModel;
   }
@@ -212,6 +216,7 @@ export class FileService {
     
     // Delete chunks if they exist
     await this.storageService.deleteChunks(fileId);
+    await this.storageService.deleteVariants(fileId);
 
     // Delete from database
     await this.fileModel.deleteOne({ _id: fileId });
@@ -229,6 +234,15 @@ export class FileService {
   }
 
   /**
+   * Storage path of a file at a given resolution
+   */
+  getStoragePath(file: FileModel, resolution: Resolution): string {
+    return resolution === 'original'
+      ? file.storagePath
+      : this.storageService.variantPath(file.id, resolution);
+  }
+
+  /**
    * Get file statistics for download (ADR-026 requirement)
    */
   async getFileStats(storagePath: string): Promise<FileStats> {
@@ -240,11 +254,16 @@ export class FileService {
    */
   async createDownloadStream(
     fileId: string,
-    options?: { start?: number; end?: number }
+    options?: { start?: number; end?: number },
+    resolution: Resolution = 'original'
   ): Promise<NodeJS.ReadableStream> {
     const file = await this.getFileById(fileId);
     if (!file) {
       throw new Error('File not found');
+    }
+
+    if (resolution !== 'original') {
+      return this.storageService.createReadStream(this.getStoragePath(file, resolution), options);
     }
 
     const stats = await this.getFileStats(file.storagePath);
@@ -273,6 +292,13 @@ export class FileService {
   }
 
   /**
+   * Absolute path of a file's original on disk
+   */
+  resolveOriginalPath(file: FileModel): string {
+    return this.storageService.resolvePath(file.storagePath);
+  }
+
+  /**
    * Get files by IDs
    */
   async getFilesByIds(fileIds: string[]): Promise<FileModel[]> {
@@ -284,25 +310,26 @@ export class FileService {
   }
 
   /**
-   * Update processing status
+   * Record the outcome of processing and announce it
    */
-  async updateProcessingStatus(
-    fileId: string,
-    status: ProcessingStatus,
-    details?: Record<string, unknown>
+  private async finishProcessing(
+    file: FileModel,
+    status: Extract<ProcessingStatus, 'completed' | 'failed'>,
+    details: Record<string, unknown>,
+    thumbnailUrl?: string,
+    display?: { width: number; height: number }
   ): Promise<void> {
     await this.fileModel.updateOne(
-      { _id: fileId },
-      {
-        processingStatus: status,
-        ...(details && { metadata: { $set: { processingDetails: details } } }),
-        updatedAt: new Date()
-      }
+      { _id: file.id },
+      { $set: { processingStatus: status, metadata: details, ...(thumbnailUrl && { thumbnailUrl }) } }
     );
 
-    // Emit processing event
     await this.eventEmitter.emitFileProcessed({
-      fileId,
+      fileId: file.id,
+      shootId: file.shootId,
+      filename: file.filename,
+      fileType: file.type,
+      ...display,
       processingStatus: status,
       processingDetails: details,
       processedAt: new Date().toISOString(),
@@ -381,19 +408,21 @@ export class FileService {
   }
 
   /**
-   * Start background processing for uploaded files
+   * Process an uploaded file without holding up the upload response
    */
-  private startBackgroundProcessing(file: FileModel): void {
-    // Process asynchronously without blocking the response
-    process.nextTick(async () => {
-      try {
-        await this.processingService.processFile(file);
-      } catch (error) {
-        console.error(`Background processing failed for file ${file.id}:`, error);
-        await this.updateProcessingStatus(file.id, 'failed', { 
-          error: error instanceof Error ? error.message : 'Unknown error' 
-        });
-      }
-    });
+  private async processInBackground(file: FileModel): Promise<void> {
+    try {
+      const metadata = await this.processingService.processFile(file);
+      const thumbnailUrl = metadata.processing?.variants.includes('thumb')
+        ? `/files/${file.id}/download?resolution=thumb`
+        : undefined;
+      await this.finishProcessing(file, 'completed', { ...metadata }, thumbnailUrl, metadata.processing?.display);
+    } catch (error) {
+      // eslint-disable-next-line no-console
+      console.error(`Processing failed for file ${file.id}:`, error);
+      await this.finishProcessing(file, 'failed', {
+        errorMessage: error instanceof Error ? error.message : 'Unknown error'
+      });
+    }
   }
 }

@@ -17,6 +17,7 @@ const mockFileService = {
   getFileById: vi.fn(),
   deleteFile: vi.fn(),
   getFileStats: vi.fn(),
+  getStoragePath: vi.fn((file: FileModel) => file.storagePath),
   createDownloadStream: vi.fn(),
 } as Mocked<FileService>;
 
@@ -32,6 +33,7 @@ const createMockRequest = (params?: any, query?: any, body?: any, headers?: any)
   query: query || {},
   body: body || {},
   headers: headers || {},
+  session: { email: 'studio@example.com', role: 'photographer', shootIds: [] },
 });
 
 const createMockReply = () => {
@@ -111,7 +113,7 @@ describe('FileHandlers', () => {
       expect(mockFileService.createDownloadStream).toHaveBeenCalledWith('file123', {
         start: 0,
         end: 1023,
-      });
+      }, 'original');
     });
 
     it('should handle large file downloads with correct headers', async () => {

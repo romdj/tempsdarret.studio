@@ -423,6 +423,10 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
+      # The main-path flow starts each service with its own `npm start`
+      - name: Build shared package
+        run: pnpm --filter @tempsdarret/shared build
+
       - name: Run in-process E2E flows
         run: cd services/common/tests && pnpm run test:e2e:inprocess
         env:

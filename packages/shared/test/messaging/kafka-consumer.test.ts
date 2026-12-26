@@ -1,5 +1,6 @@
 import { describe, it, expect, vi } from 'vitest';
-import { dispatchMessage } from '../../src/messaging/kafka-consumer.js';
+import { z } from 'zod';
+import { dispatchMessage, dispatchOrSkip } from '../../src/messaging/kafka-consumer.js';
 
 describe('dispatchMessage', () => {
   it('unwraps an enveloped event ({eventType,data}) into a flat event for the handler', async () => {
@@ -53,5 +54,22 @@ describe('dispatchMessage', () => {
     const handler = vi.fn();
     await dispatchMessage(null, { 'shoot.created': handler });
     expect(handler).not.toHaveBeenCalled();
+  });
+});
+
+describe('dispatchOrSkip', () => {
+  it('skips a message that can never be read, so it does not block the next ones', async () => {
+    const handlers = {
+      'shoot.created': async (event: Record<string, unknown>): Promise<void> => {
+        z.object({ shootId: z.string() }).parse(event);
+      }
+    };
+    await expect(dispatchOrSkip('not json', handlers)).resolves.toBeUndefined();
+    await expect(dispatchOrSkip('{"eventType":"shoot.created"}', handlers)).resolves.toBeUndefined();
+  });
+
+  it('lets a temporary failure through, so the message is retried', async () => {
+    const handlers = { 'shoot.created': vi.fn().mockRejectedValue(new Error('database down')) };
+    await expect(dispatchOrSkip('{"eventType":"shoot.created"}', handlers)).rejects.toThrow('database down');
   });
 });

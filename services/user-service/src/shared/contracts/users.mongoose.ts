@@ -1,5 +1,10 @@
+import { z } from 'zod';
 import { Schema, model, Document, Types } from 'mongoose';
 import { User } from './users.dto';
+
+// Same rule as the request DTOs, so an address accepted by the API or an event
+// can always be saved.
+const isEmail = (value: string): boolean => z.string().email().safeParse(value).success;
 
 // Mongoose document interface
 export interface UserDocument extends Omit<User, 'id' | 'createdAt' | 'updatedAt'>, Document {
@@ -16,7 +21,7 @@ const userSchema = new Schema<UserDocument>({
     unique: true,
     lowercase: true,
     trim: true,
-    match: [/^\w+([.-]?\w+)*@\w+([.-]?\w+)*(\.\w{2,3})+$/, 'Please enter a valid email']
+    validate: { validator: isEmail, message: 'Please enter a valid email' }
   },
   name: {
     type: String,

@@ -1,90 +1,76 @@
-import crypto from 'crypto';
-import { 
-  MagicLinkGenerationRequest,
-  MagicLinkValidationRequest,
+import { issueSession } from '@tempsdarret/shared/auth';
+import {
   AuthResponse,
-  MagicLink
+  MagicLinkErrorCode,
+  MagicLinkValidationRequest
 } from '../shared/contracts/invites.dto';
+import { appConfig } from '../config/app.config';
+import { InvitationRepository } from '../persistence/invitation.repository';
 import { MagicLinkRepository } from '../persistence/magic-link.repository';
 import { EventPublisher } from '../shared/messaging/event-publisher';
+import { hashMagicToken } from '../shared/utils/magic-token';
+import { MagicLinkMinter } from './magic-link-minter';
+
+// ADR-003: at most 3 links per minute for one address
+const MAX_LINKS_PER_MINUTE = 3;
+
+export class MagicLinkError extends Error {
+  constructor(readonly code: MagicLinkErrorCode, message: string) {
+    super(message);
+    this.name = 'MagicLinkError';
+  }
+}
 
 export class MagicLinkService {
+  private readonly minter: MagicLinkMinter;
+
   constructor(
     private readonly magicLinkRepository: MagicLinkRepository,
+    private readonly invitationRepository: InvitationRepository,
     private readonly eventPublisher: EventPublisher
-  ) {}
-
-  async generateMagicLink(request: MagicLinkGenerationRequest): Promise<MagicLink> {
-    // Rate limiting check (ADR-003: max 3 requests per minute)
-    const recentCount = await this.magicLinkRepository.getRecentTokensCount(request.email);
-    if (recentCount >= 3) {
-      throw new Error('Rate limit exceeded');
-    }
-
-    // Generate 64-character hex token (ADR-003)
-    const token = crypto.randomBytes(32).toString('hex');
-    
-    // Hash token for storage (ADR-003 security)
-    const hashedToken = crypto.createHash('sha256').update(token).digest('hex');
-
-    // Create magic link with 15-minute expiry (ADR-003)
-    const magicLinkData = {
-      token: hashedToken, // Store hashed version
-      shootId: request.shootId,
-      clientEmail: request.email,
-      expiresAt: new Date(Date.now() + 15 * 60 * 1000), // 15 minutes
-      accessCount: 0,
-      isActive: true
-    };
-
-    const magicLink = await this.magicLinkRepository.create(magicLinkData);
-
-    // Publish magic.link.generated event
-    await this.eventPublisher.publish('magic-links', {
-      eventType: 'magic.link.generated',
-      magicLinkId: magicLink.id,
-      shootId: request.shootId,
-      clientEmail: request.email,
-      timestamp: new Date().toISOString()
-    });
-
-    // Return magic link with plain token for immediate use
-    return {
-      ...magicLink,
-      token // Return unhashed token for immediate use
-    };
+  ) {
+    this.minter = new MagicLinkMinter(magicLinkRepository);
   }
 
+  /**
+   * Emails a fresh link to an address we know: a client with an invitation, or
+   * the photographer. Unknown addresses are ignored without saying so, because
+   * the caller must not learn who is a client.
+   */
+  async requestLink(requestedEmail: string): Promise<void> {
+    const email = requestedEmail.toLowerCase();
+    const isStudio = appConfig.studioEmails.includes(email);
+    const latest = isStudio ? null : await this.invitationRepository.findLatest(email);
+    if (!isStudio && !latest) {
+      return;
+    }
+    if (await this.magicLinkRepository.getRecentTokensCount(email) >= MAX_LINKS_PER_MINUTE) {
+      return;
+    }
+
+    const { url, expiresAt } = await this.minter.mint(
+      email,
+      isStudio ? 'photographer' : 'client',
+      latest?.shootId
+    );
+    await this.eventPublisher.publish('magic-links', {
+      eventType: 'magic.link.requested',
+      email,
+      ...(latest && { shootId: latest.shootId, shootTitle: latest.shootTitle }),
+      magicLinkUrl: url,
+      expirationDate: expiresAt.toISOString(),
+      timestamp: new Date().toISOString()
+    });
+  }
+
+  /** Exchanges a link for a session. A link works once. */
   async validateMagicLink(request: MagicLinkValidationRequest): Promise<AuthResponse> {
-    // Hash provided token for comparison
-    const hashedToken = crypto.createHash('sha256').update(request.token).digest('hex');
-    
-    // Find magic link by hashed token
-    const magicLink = await this.magicLinkRepository.findByToken(hashedToken);
-    
+    const hashedToken = hashMagicToken(request.token);
+    const magicLink = await this.magicLinkRepository.consume(hashedToken, request.shootId);
     if (!magicLink) {
-      throw new Error('Invalid magic link');
+      throw await this.explainRefusal(hashedToken);
     }
 
-    // Check if expired
-    if (magicLink.expiresAt < new Date()) {
-      throw new Error('Magic link has expired');
-    }
-
-    // Check if already used (single-use)
-    if (!magicLink.isActive || magicLink.accessCount > 0) {
-      throw new Error('Magic link has already been used');
-    }
-
-    // Verify shoot context if provided
-    if (request.shootId && magicLink.shootId !== request.shootId) {
-      throw new Error('Invalid shoot context');
-    }
-
-    // Mark as used
-    await this.magicLinkRepository.markAsUsed(magicLink.id);
-
-    // Publish magic.link.used event
     await this.eventPublisher.publish('magic-links', {
       eventType: 'magic.link.used',
       magicLinkId: magicLink.id,
@@ -93,13 +79,26 @@ export class MagicLinkService {
       timestamp: new Date().toISOString()
     });
 
-    // Return auth response (would include JWT in real implementation)
-    return {
-      success: true,
-      clientEmail: magicLink.clientEmail,
-      shootId: magicLink.shootId,
-      accessToken: 'jwt-token-placeholder', // TODO: Generate real JWT
-      expiresIn: 3600 // 1 hour
-    };
+    // The click proves the address, so it opens every shoot of that client
+    const { clientEmail, role, shootId } = magicLink;
+    const shootIds = role === 'client'
+      ? await this.invitationRepository.findShootIds(clientEmail)
+      : [];
+    const session = await issueSession({ email: clientEmail, role, shootIds }, appConfig.sessionTtl);
+
+    return { success: true, clientEmail, role, shootId, shootIds, ...session };
+  }
+
+  private async explainRefusal(hashedToken: string): Promise<MagicLinkError> {
+    const magicLink = await this.magicLinkRepository.findByToken(hashedToken);
+    if (magicLink && !magicLink.isActive) {
+      return magicLink.usedAt
+        ? new MagicLinkError('USED', 'Magic link has already been used')
+        : new MagicLinkError('REPLACED', 'A newer magic link has been sent');
+    }
+    if (magicLink && magicLink.expiresAt < new Date()) {
+      return new MagicLinkError('EXPIRED', 'Magic link has expired');
+    }
+    return new MagicLinkError('INVALID', 'Invalid magic link');
   }
 }

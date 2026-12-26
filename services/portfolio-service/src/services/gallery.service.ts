@@ -1,8 +1,7 @@
-import { GalleryRepository } from '../persistence/gallery.repository.js';
+import { GalleryRepository, GalleryListQuery } from '../persistence/gallery.repository.js';
 import { EventPublisher } from '../shared/messaging/event-publisher.js';
 import {
   CreateGalleryRequest,
-  GalleryQuery,
   Gallery,
   GalleryImage,
   AddGalleryImagesRequest
@@ -52,7 +51,7 @@ export class GalleryService {
     return updatedGallery ? updatedGallery.toJSON() as unknown as Gallery : null;
   }
 
-  async listGalleries(query: GalleryQuery): Promise<{ galleries: Gallery[], total: number }> {
+  async listGalleries(query: GalleryListQuery): Promise<{ galleries: Gallery[], total: number }> {
     const { galleries, total } = await this.galleryRepository.findMany(query);
 
     return {

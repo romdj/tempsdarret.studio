@@ -7,10 +7,8 @@ import {
 import { InvitationRepository } from '../persistence/invitation.repository';
 import { MagicLinkRepository } from '../persistence/magic-link.repository';
 import { EventPublisher } from '../shared/messaging/event-publisher';
-import { appConfig } from '../config/app.config';
-import { parseDuration } from '@tempsdarret/shared/config';
+import { MagicLinkMinter } from './magic-link-minter';
 import { z } from 'zod';
-import { randomBytes } from 'crypto';
 
 // Shoot context enriched by user-service so the invitation can be composed
 // (and its email sent by notification-service) without direct service calls.
@@ -53,79 +51,90 @@ export const userVerifiedEventSchema = z.object({
 });
 export type UserVerifiedEvent = z.infer<typeof userVerifiedEventSchema>;
 
+export const shootDeliveredEventSchema = z.object({
+  eventType: z.literal('shoot.delivered'),
+  shootId: z.string(),
+  clientEmail: z.string(),
+  title: z.string(),
+  totalPhotos: z.number()
+});
+export type ShootDeliveredEvent = z.infer<typeof shootDeliveredEventSchema>;
+
+type InvitationContext = Omit<EnrichedUserEvent, 'email' | 'shootId'>;
+
+// The email needs something to call a shoot whose title is unknown
+const UNTITLED_SHOOT = 'your shoot';
+
 export class InvitationService {
+  private readonly minter: MagicLinkMinter;
+
   constructor(
     private readonly invitationRepository: InvitationRepository,
-    private readonly magicLinkRepository: MagicLinkRepository,
+    magicLinkRepository: MagicLinkRepository,
     private readonly eventPublisher: EventPublisher
-  ) {}
+  ) {
+    this.minter = new MagicLinkMinter(magicLinkRepository);
+  }
 
   // New client: create the invitation and publish invitation.created.
-  async handleUserCreatedEvent(event: UserCreatedEvent): Promise<Invitation> {
-    return this.createInvitationFromUserEvent(event);
+  // An account made outside a shoot (e.g. the photographer's) has nobody to invite.
+  async handleUserCreatedEvent(event: UserCreatedEvent): Promise<Invitation | null> {
+    return event.shootId === undefined ? null : this.invite(event.email, event.shootId, event);
   }
 
   // Existing client: same outcome — a fresh magic link and invitation.created —
   // so the notification flow is identical regardless of prior account state.
   async handleUserVerifiedEvent(event: UserVerifiedEvent): Promise<Invitation> {
-    return this.createInvitationFromUserEvent(event);
+    return this.invite(event.email, event.shootId, event);
   }
 
-  private async createInvitationFromUserEvent(event: EnrichedUserEvent): Promise<Invitation> {
-    if (event.shootId === undefined) {
-      throw new Error('shootId is required to create an invitation');
-    }
+  // The photos are online: send a fresh link, the first one has likely expired.
+  async handleShootDeliveredEvent(event: ShootDeliveredEvent): Promise<void> {
+    const { url } = await this.minter.mint(event.clientEmail, 'client', event.shootId);
 
-    const invitation = await this.invitationRepository.create({
+    await this.eventPublisher.publish('invitations', {
+      eventType: 'gallery.ready',
       shootId: event.shootId,
-      clientEmail: event.email,
+      clientEmail: event.clientEmail,
+      eventName: event.title,
+      totalPhotoCount: event.totalPhotos,
+      galleryUrl: url,
+      timestamp: new Date().toISOString()
+    });
+  }
+
+  async createInvitation(request: CreateInvitationRequest): Promise<Invitation> {
+    return this.invite(request.clientEmail, request.shootId, {});
+  }
+
+  // Publishes everything the notification service needs to write the email.
+  private async invite(
+    clientEmail: string,
+    shootId: string,
+    context: InvitationContext
+  ): Promise<Invitation> {
+    const invitation = await this.invitationRepository.create({
+      shootId,
+      clientEmail,
+      ...(context.shootTitle !== undefined && { shootTitle: context.shootTitle }),
       status: 'pending' as const
     });
+    const { url, expiresAt } = await this.minter.mint(clientEmail, 'client', shootId);
 
-    // Generate magic link (ADR-003: 64-char hex; 48h invitation TTL from config)
-    const token = randomBytes(32).toString('hex'); // 64-char hex
-    const expiresAt = new Date(Date.now() + parseDuration(appConfig.invitationTtl));
-    const magicLink = await this.magicLinkRepository.create({
-      token,
-      shootId: event.shootId,
-      clientEmail: event.email,
-      expiresAt,
-      isActive: true,
-      accessCount: 0
-    });
-
-    const magicLinkUrl = `${appConfig.appBaseUrl}/gallery/access/${magicLink.token}`;
-
-    // Publish enriched invitation.created — carries everything the
-    // notification service needs to compose the email on its own.
     await this.eventPublisher.publish('invitations', {
       eventType: 'invitation.created',
       invitationId: invitation.id,
       shootId: invitation.shootId,
       clientEmail: invitation.clientEmail,
       shootDetails: {
-        eventName: event.shootTitle,
-        eventDate: event.eventDate,
-        eventLocation: event.eventLocation,
-        photographerName: event.photographerName,
-        photographerEmail: event.photographerEmail
+        eventName: context.shootTitle ?? UNTITLED_SHOOT,
+        eventDate: context.eventDate,
+        eventLocation: context.eventLocation,
+        photographerName: context.photographerName,
+        photographerEmail: context.photographerEmail
       },
-      magicLinkUrl,
+      magicLinkUrl: url,
       expirationDate: expiresAt.toISOString(),
-      timestamp: new Date().toISOString()
-    });
-
-    return invitation;
-  }
-
-  async createInvitation(request: CreateInvitationRequest): Promise<Invitation> {
-    const invitation = await this.invitationRepository.create(request);
-
-    await this.eventPublisher.publish('invitations', {
-      eventType: 'invitation.created',
-      invitationId: invitation.id,
-      shootId: invitation.shootId,
-      clientEmail: invitation.clientEmail,
       timestamp: new Date().toISOString()
     });
 

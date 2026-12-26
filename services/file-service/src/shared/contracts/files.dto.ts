@@ -3,7 +3,7 @@
  * Input/Output transformations and validation schemas
  */
 
-import { FileModel, FileType, ProcessingStatus } from './files.api.js';
+import { FileModel, FileType, ProcessingStatus, VariantResolution } from './files.api.js';
 
 // File creation DTO (internal)
 export interface CreateFileDTO {
@@ -68,7 +68,9 @@ export interface FileMetadataDTO {
     compression?: string;
   };
   processing?: {
-    thumbnailGenerated: boolean;
+    variants: VariantResolution[];
+    /** Upright dimensions of the largest web version */
+    display?: { width: number; height: number };
     metadataExtracted: boolean;
     processingTime: number;
     processingErrors?: string[];

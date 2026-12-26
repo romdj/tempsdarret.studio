@@ -1,4 +1,5 @@
 import { Kafka, Consumer } from 'kafkajs';
+import { ZodError } from 'zod';
 
 export type EventHandler = (event: Record<string, unknown>) => Promise<void>;
 
@@ -33,6 +34,26 @@ export async function dispatchMessage(
 }
 
 /**
+ * Dispatches a message, but skips one that can never be understood (broken JSON
+ * or missing fields). Retrying it would fail forever and block every event
+ * behind it. Any other error is thrown, so Kafka delivers the message again.
+ */
+export async function dispatchOrSkip(
+  value: Buffer | string | null,
+  handlers: Record<string, EventHandler>
+): Promise<void> {
+  try {
+    await dispatchMessage(value, handlers);
+  } catch (error) {
+    if (!(error instanceof ZodError) && !(error instanceof SyntaxError)) {
+      throw error;
+    }
+    // eslint-disable-next-line no-console
+    console.error('Skipped an unreadable event:', error.message);
+  }
+}
+
+/**
  * Thin Kafka consumer runtime: subscribes to topics and dispatches each
  * message to the matching event handler. Mirrors the service-local messaging
  * pattern of the reference shoot-service EventPublisher.
@@ -53,7 +74,7 @@ export class KafkaConsumer {
     await this.consumer.subscribe({ topics, fromBeginning: false });
     await this.consumer.run({
       eachMessage: async ({ message }) => {
-        await dispatchMessage(message.value, this.handlers);
+        await dispatchOrSkip(message.value, this.handlers);
       }
     });
   }

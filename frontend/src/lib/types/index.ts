@@ -70,7 +70,7 @@ export interface Invite {
 	status: 'pending' | 'sent' | 'accepted' | 'expired';
 	sentAt?: string;
 	acceptedAt?: string;
-	expiresAt: string; // 48h expiry (ADR-003)
+	expiresAt: string; // 7-day expiry (ADR-003)
 	createdAt: string;
 }
 

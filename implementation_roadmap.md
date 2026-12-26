@@ -213,7 +213,7 @@ Frontend: SvelteKit v2.26.0 + TypeScript v5.8.3 + TailwindCSS + DaisyUI v4.12.0
 Backend: Node.js 24+ + Fastify v5.4.0 + TypeScript v5.8.3
 Schema: TypeSpec v1.2.1 → OpenAPI 3.0 documentation
 Database: MongoDB + Mongoose v8.16.4
-Auth: Custom magic links (JWT-based, 15min expiry)
+Auth: Custom magic links (single use, 7 days to click, then a 90-day session)
 Testing: Vitest v3.2.4 + component testing
 Storage: Local files with Sharp v0.34.3 processing
 Deployment: Docker + VPS or cloud platform

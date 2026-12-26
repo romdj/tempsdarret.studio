@@ -1,5 +1,6 @@
 import { buildConfig } from 'payload';
 import { mongooseAdapter } from '@payloadcms/db-mongodb';
+import { appConfig } from '../config/app.config.js';
 
 // Import collections
 import { NotificationTemplates } from './collections/NotificationTemplates.js';
@@ -18,6 +19,8 @@ export default buildConfig({
     NotificationChannels,
   ],
   db: mongooseAdapter({
-    url: process.env.MONGODB_URI ?? 'mongodb://localhost/notification-templates',
+    // The service's own database: a separate default made every email wait for
+    // a server that is not there
+    url: appConfig.mongoUri,
   }),
 });

@@ -180,11 +180,6 @@ export const FILE_UPLOAD_LIMITS = {
   MAX_FILES_PER_UPLOAD: 50,
 } as const;
 
-export const MAGIC_LINK_CONFIG = {
-  EXPIRES_IN_MINUTES: 15,
-  CLEANUP_AFTER_DAYS: 7,
-} as const;
-
 export const PORTFOLIO_LIMITS = {
   MAX_ITEMS_PER_CATEGORY: 50,
   MAX_IMAGES_PER_ITEM: 20,

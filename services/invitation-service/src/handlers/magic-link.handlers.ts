@@ -1,14 +1,13 @@
 import { FastifyRequest, FastifyReply } from 'fastify';
-import { MagicLinkService } from '../services/magic-link.service';
-import { MagicLinkValidationRequestSchema } from '../shared/contracts/invites.dto';
+import { TokenParams, TokenQuery } from './magic-link.params';
+import { ZodError } from 'zod';
+import { MagicLinkError, MagicLinkService } from '../services/magic-link.service';
+import {
+  MagicLinkRequest,
+  MagicLinkRequestSchema,
+  MagicLinkValidationRequestSchema
+} from '../shared/contracts/invites.dto';
 
-interface TokenParams {
-  token: string;
-}
-
-interface TokenQuery {
-  shootId?: string;
-}
 
 export class MagicLinkHandlers {
   constructor(private readonly magicLinkService: MagicLinkService) {}
@@ -33,15 +32,30 @@ export class MagicLinkHandlers {
         data: authResponse
       });
     } catch (error) {
-      const statusCode = error instanceof Error &&
-        (error.message.includes('expired') || error.message.includes('used') || error.message.includes('invalid'))
-        ? 401 : 400;
-
-      await reply.status(statusCode).send({
-        success: false,
-        error: error instanceof Error ? error.message : 'Validation failed'
-      });
+      if (error instanceof MagicLinkError) {
+        await reply.status(401).send({ success: false, code: error.code, error: error.message });
+        return;
+      }
+      if (error instanceof ZodError) {
+        await reply.status(400).send({ success: false, code: 'INVALID', error: 'Invalid magic link' });
+        return;
+      }
+      throw error;
     }
+  }
+
+  /** Always gives the same answer, whether or not the address is known. */
+  async requestLink(
+    request: FastifyRequest<{ Body: MagicLinkRequest }>,
+    reply: FastifyReply
+  ): Promise<void> {
+    const body = MagicLinkRequestSchema.safeParse(request.body);
+    if (!body.success) {
+      await reply.status(400).send({ success: false, error: 'A valid email address is required' });
+      return;
+    }
+    await this.magicLinkService.requestLink(body.data.email);
+    await reply.status(202).send({ success: true });
   }
 
   async healthCheck(_request: FastifyRequest, reply: FastifyReply): Promise<void> {

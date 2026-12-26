@@ -47,11 +47,12 @@ export class TemplateService implements TemplateRepository {
       let compiled = this.compiledTemplates.get(cacheKey);
       if (!compiled) {
         compiled = {
-          text: Handlebars.compile(template.templates.text),
+          // Escaping is for HTML only: "Emma & Louis" must not become "Emma &amp; Louis"
+          text: Handlebars.compile(template.templates.text, { noEscape: true }),
         };
         
         if (template.templates.subject) {
-          compiled.subject = Handlebars.compile(template.templates.subject);
+          compiled.subject = Handlebars.compile(template.templates.subject, { noEscape: true });
         }
         
         if (template.templates.html) {

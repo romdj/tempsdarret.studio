@@ -476,7 +476,7 @@ sequenceDiagram
     end
 
     EB->>IS: Consume user.created/verified event
-    IS->>IS: Generate magic link token (15min expiry)
+    IS->>IS: Generate magic link token (7-day expiry)
     IS->>IS: Store invitation (email, shootId, token)
     IS->>EB: Publish invite.created event
     Note right of EB: {inviteId, email, shootId, token, expiresAt}
@@ -863,14 +863,14 @@ interface MagicLink {
   token: string;           // 64-char cryptographically secure token
   email: string;
   shootId: string;
-  expiresAt: Date;        // 15-minute expiry
+  expiresAt: Date;        // 7 days to click
   usedAt?: Date;          // Single-use enforcement
 }
 
 interface AuthenticationResult {
   valid: boolean;
   user?: User;
-  sessionToken?: string;   // JWT with 24-hour expiry
+  sessionToken?: string;   // JWT with 90-day expiry
   error?: string;
 }
 ```
@@ -1152,7 +1152,7 @@ Deploy on self-hosted infrastructure using Docker containers with local file sto
 Clients need secure access to their photos without password management complexity. Many clients access photos infrequently and would forget passwords.
 
 ### Decision
-Implement passwordless authentication using magic links with 15-minute expiry and role-based access control.
+Implement passwordless authentication using magic links (single use, 7 days to click, then a 90-day session) and role-based access control.
 
 ### Alternatives Considered
 1. **Traditional Username/Password**: Standard authentication
@@ -1174,7 +1174,7 @@ Implement passwordless authentication using magic links with 15-minute expiry an
 **Negative:**
 - Dependency on email delivery reliability
 - Security relies on email account security
-- 15-minute token expiry may be inconvenient
+- A forwarded link stays usable until its first click, for at most 7 days
 
 ---
 
@@ -1329,7 +1329,7 @@ mindmap
 
 ### Security Scenario 2: Magic Link Expiry
 **Context**: Client clicks expired magic link from old email  
-**Source**: Client user after 24-hour delay  
+**Source**: Client user after more than 7 days  
 **Stimulus**: Clicks expired magic link token  
 **Response**: Clear error message with new invitation request option  
 **Metric**: Error response < 500ms, photographer notification sent, token marked invalid  
@@ -1379,7 +1379,7 @@ mindmap
 |------|--------|-------------|-------------------|-------|
 | **Large File Performance** | High | Medium | Multi-resolution processing, streaming uploads, progress indication | File Service Team |
 | **Event Processing Failures** | High | Low | Dead letter queues, retry mechanisms, monitoring alerts | Infrastructure Team |
-| **Magic Link Security** | High | Low | Short expiry times, single-use tokens, secure generation | Security Team |
+| **Magic Link Security** | High | Low | Limited expiry times, single-use tokens, secure generation | Security Team |
 | **Self-hosted Infrastructure** | Medium | Medium | Professional hosting, automated backups, monitoring | Operations Team |
 | **MongoDB Scalability** | Medium | Low | Read replicas, collection sharding, query optimization | Database Team |
 
@@ -1462,7 +1462,7 @@ mindmap
 
 **Guest**: Person invited by client to view photos with limited permissions (print-quality downloads only, no RAW files or archives).
 
-**Magic Link**: Time-limited (15-minute) authentication URL sent via email that provides passwordless access to client galleries.
+**Magic Link**: Single-use authentication URL, valid for 7 days, sent via email that provides passwordless access to client galleries.
 
 **Multi-resolution Processing**: Automatic generation of photo variants in different sizes (thumb: 320px, medium: 1024px, high: 2048px) plus original.
 

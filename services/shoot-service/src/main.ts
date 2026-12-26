@@ -1,11 +1,12 @@
 import { FastifyInstance } from 'fastify';
 import { Kafka } from 'kafkajs';
+import { z } from 'zod';
+import { KafkaConsumer } from '@tempsdarret/shared/messaging';
 import { appConfig } from './config/app.config';
 import { dbConnection } from './config/database';
 import { EventPublisher } from './shared/messaging';
-import { ShootService } from './services/shoot.service';
-import { ShootRepository } from './persistence/shoot.repository';
-import { ShootCreatedPublisher } from './events/publishers/shoot-created.publisher';
+import { GalleryService, fileProcessedEventSchema } from './services/gallery.service';
+import { PhotoRepository } from './persistence/photo.repository';
 import { createServer } from './server';
 
 interface RuntimeConfig {
@@ -17,6 +18,7 @@ interface RuntimeConfig {
 class ShootServiceApp {
   private fastify: FastifyInstance | undefined;
   private eventPublisher: EventPublisher | undefined;
+  private consumer: KafkaConsumer | undefined;
 
   async start(): Promise<void> {
     const config = this.resolveConfig();
@@ -27,12 +29,17 @@ class ShootServiceApp {
       this.eventPublisher = new EventPublisher(kafka);
       await this.eventPublisher.connect();
 
-      const shootService = new ShootService(
-        new ShootRepository(),
-        new ShootCreatedPublisher(this.eventPublisher)
-      );
+      this.fastify = await createServer({ logger: true, eventPublisher: this.eventPublisher });
 
-      this.fastify = await createServer({ logger: true, shootService });
+      // Learn about photos from file-service, for the gallery
+      const galleryService = new GalleryService(new PhotoRepository());
+      this.consumer = new KafkaConsumer(kafka, appConfig.serviceName, {
+        'file.processed': async (event) =>
+          galleryService.handleFileProcessed(fileProcessedEventSchema.parse(event)),
+        'file.deleted': async (event) =>
+          galleryService.handleFileDeleted(z.object({ fileId: z.string() }).parse(event).fileId)
+      });
+      await this.consumer.start(['files']);
 
       await this.fastify.listen({ port: config.port, host: '0.0.0.0' });
       // eslint-disable-next-line no-console
@@ -45,6 +52,7 @@ class ShootServiceApp {
   }
 
   async stop(): Promise<void> {
+    await this.consumer?.stop();
     await dbConnection.disconnect();
     await this.eventPublisher?.disconnect();
     await this.fastify?.close();
@@ -72,11 +80,13 @@ class ShootServiceApp {
 if (process.env['NODE_ENV'] !== 'test') {
   const app = new ShootServiceApp();
 
-  process.on('SIGINT', () => {
-    // eslint-disable-next-line no-console
-    console.log('Shutting down Shoot Service...');
-    void app.stop().then(() => process.exit(0));
-  });
+  for (const signal of ['SIGINT', 'SIGTERM'] as const) {
+    process.once(signal, () => {
+      // eslint-disable-next-line no-console
+      console.log('Shutting down Shoot Service...');
+      void app.stop().then(() => process.exit(0));
+    });
+  }
 
   app.start().catch((error) => {
     // eslint-disable-next-line no-console

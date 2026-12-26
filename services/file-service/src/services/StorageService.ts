@@ -296,6 +296,27 @@ export class StorageService {
   }
 
   /**
+   * Absolute path of a stored file
+   */
+  resolvePath(storagePath: string): string {
+    return path.join(this.config.basePath, storagePath);
+  }
+
+  /**
+   * Where a web-size version of a file lives, relative to the storage root
+   */
+  variantPath(fileId: string, resolution: string): string {
+    return path.join('variants', fileId, `${resolution}.jpg`);
+  }
+
+  /**
+   * Delete every web-size version of a file
+   */
+  async deleteVariants(fileId: string): Promise<void> {
+    await fs.rm(this.resolvePath(path.join('variants', fileId)), { recursive: true, force: true });
+  }
+
+  /**
    * Ensure base storage directory exists
    */
   async ensureStorageDirectory(): Promise<void> {

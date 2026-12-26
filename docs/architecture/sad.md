@@ -74,7 +74,7 @@ This solution implements a **microservices-based, event-driven architecture** th
 
 #### Security Requirements
 - **Zero unauthorized access** to client galleries
-- **Magic link authentication** with 15-minute expiry
+- **Magic link authentication** with single-use links valid for 7 days
 - **Role-based permissions** strictly enforced
 - **Data sovereignty** through self-hosted infrastructure
 
@@ -312,7 +312,7 @@ sequenceDiagram
     participant US as User Service
     
     C->>IS: Request access (email)
-    IS->>IS: Generate magic token (15min expiry)
+    IS->>IS: Generate magic token (7-day expiry)
     IS->>NS: Send magic link email
     NS->>C: Email with magic link
     C->>US: Click magic link

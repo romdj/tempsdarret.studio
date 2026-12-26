@@ -24,7 +24,9 @@ describe('ShootService', () => {
   beforeEach(() => {
     shootService = new ShootService(
       mockShootRepository as any,
-      mockShootCreatedPublisher as any
+      mockShootCreatedPublisher as any,
+      { publish: vi.fn() } as any,
+      { countByShoot: vi.fn() } as any
     );
     vi.clearAllMocks();
   });
@@ -164,7 +166,7 @@ describe('ShootService', () => {
 
       const result = await shootService.listShoots(query);
 
-      expect(mockShootRepository.findMany).toHaveBeenCalledWith(query);
+      expect(mockShootRepository.findMany).toHaveBeenCalledWith(query, undefined);
       expect(result).toEqual({
         shoots: [{ id: 'shoot_1', title: 'Shoot 1' }],
         total: 1,

@@ -3,10 +3,12 @@
  * Environment-based configuration following ADR-026/027 requirements
  */
 
+import { getServiceConfig } from '@tempsdarret/shared/config';
+
 export interface FileServiceConfig {
   port: number;
   mongoUrl: string;
-  kafkaUrl: string;
+  kafkaBrokers: string[];
   storage: {
     basePath: string;
     chunkSize: number;
@@ -14,8 +16,6 @@ export interface FileServiceConfig {
     chunkTTLHours: number;
   };
   processing: {
-    thumbnailSize: number;
-    thumbnailQuality: number;
     enableMetadataExtraction: boolean;
     maxProcessingTimeMs: number;
   };
@@ -27,14 +27,19 @@ export interface FileServiceConfig {
   };
 }
 
+// Port, database and brokers come from the shared service registry, like every
+// other service, so docker-compose settings apply here too.
+const service = getServiceConfig('file-service');
+const storageRoot = process.env.STORAGE_PATH ?? '/data';
+
 export const config: FileServiceConfig = {
-  port: parseInt(process.env.PORT ?? '3003'),
-  mongoUrl: process.env.MONGO_URL ?? 'mongodb://localhost:27017/file-service',
-  kafkaUrl: process.env.KAFKA_URL ?? 'localhost:9092',
+  port: service.port,
+  mongoUrl: service.mongoUri,
+  kafkaBrokers: service.kafkaBrokers,
 
   // Storage configuration per ADR-027
   storage: {
-    basePath: process.env.STORAGE_BASE_PATH ?? '/data/files',
+    basePath: process.env.STORAGE_BASE_PATH ?? `${storageRoot}/files`,
     chunkSize: parseInt(process.env.CHUNK_SIZE ?? '261120'), // 255KB (GridFS default)
     largeFileThreshold: parseInt(process.env.LARGE_FILE_THRESHOLD ?? '26214400'), // 25MB
     chunkTTLHours: parseInt(process.env.CHUNK_TTL_HOURS ?? '24'), // 24 hours
@@ -42,15 +47,13 @@ export const config: FileServiceConfig = {
 
   // Processing configuration
   processing: {
-    thumbnailSize: parseInt(process.env.THUMBNAIL_SIZE ?? '300'),
-    thumbnailQuality: parseInt(process.env.THUMBNAIL_QUALITY ?? '85'),
-    enableMetadataExtraction: process.env.ENABLE_METADATA_EXTRACTION === 'true',
+    enableMetadataExtraction: process.env.ENABLE_METADATA_EXTRACTION !== 'false',
     maxProcessingTimeMs: parseInt(process.env.MAX_PROCESSING_TIME_MS ?? '30000'), // 30 seconds
   },
 
   // Archive configuration
   archive: {
-    basePath: process.env.ARCHIVE_BASE_PATH ?? '/data',
+    basePath: process.env.ARCHIVE_BASE_PATH ?? storageRoot,
     maxArchiveSize: parseInt(process.env.MAX_ARCHIVE_SIZE ?? '53687091200'), // 50GB
     defaultExpirationDays: parseInt(process.env.ARCHIVE_EXPIRATION_DAYS ?? '7'),
     compressionLevel: parseInt(process.env.COMPRESSION_LEVEL ?? '6'),

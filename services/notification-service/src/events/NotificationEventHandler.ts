@@ -8,7 +8,8 @@
 
 import {
   InvitationCreatedEvent,
-  ShootCompletedEvent,
+  GalleryReadyEvent,
+  MagicLinkRequestedEvent,
   ShootUpdatedEvent,
   MagicLinkExpiringEvent
 } from '../shared/contracts/notifications.events.js';
@@ -17,6 +18,7 @@ import { EventPublisher } from '@tempsdarret/shared/messaging';
 import { generateId } from '../shared/utils/id.js';
 
 const NOTIFICATIONS_TOPIC = 'notifications';
+const STUDIO_NAME = 'Temps D’arrêt';
 
 export class NotificationEventHandler {
   constructor(
@@ -35,7 +37,7 @@ export class NotificationEventHandler {
         eventName: event.shootDetails.eventName,
         magicLinkUrl: event.magicLinkUrl,
         expirationDate: event.expirationDate,
-        photographerName: event.shootDetails.photographerName,
+        photographerName: event.shootDetails.photographerName ?? STUDIO_NAME,
         photographerEmail: event.shootDetails.photographerEmail,
         eventDate: event.shootDetails.eventDate,
         eventLocation: event.shootDetails.eventLocation
@@ -58,18 +60,30 @@ export class NotificationEventHandler {
     );
   }
 
-  async handleShootCompleted(event: ShootCompletedEvent): Promise<void> {
+  async handleGalleryReady(event: GalleryReadyEvent): Promise<void> {
     await this.emailService.sendPhotosReadyEmail({
       recipientEmail: event.clientEmail,
-      recipientName: event.clientName,
       variables: {
-        clientName: event.clientName ?? 'Valued Client',
-        eventName: event.shootDetails.eventName,
-        eventType: event.shootDetails.eventType,
-        totalPhotoCount: event.shootDetails.totalPhotoCount,
+        clientName: 'Valued Client',
+        eventName: event.eventName,
+        totalPhotoCount: event.totalPhotoCount,
         galleryUrl: event.galleryUrl,
-        photographerName: event.shootDetails.photographerName,
-        eventDate: event.shootDetails.eventDate
+        photographerName: STUDIO_NAME
+      },
+      shootId: event.shootId,
+      correlationId: generateId()
+    });
+  }
+
+  async handleMagicLinkRequested(event: MagicLinkRequestedEvent): Promise<void> {
+    await this.emailService.sendMagicLinkEmail({
+      recipientEmail: event.email,
+      variables: {
+        clientName: 'Valued Client',
+        eventName: event.shootTitle ?? STUDIO_NAME,
+        magicLinkUrl: event.magicLinkUrl,
+        expirationDate: event.expirationDate,
+        photographerName: STUDIO_NAME
       },
       shootId: event.shootId,
       correlationId: generateId()
