@@ -38,6 +38,12 @@ cookie. Images need the cookie, since an `<img>` cannot send a header.
 | `GET /files/archives/:id/download` | Download the ZIP. Returns `404 ARCHIVE_NOT_READY` until ready and `410 ARCHIVE_EXPIRED` after expiry, until cleanup. |
 
 The same selection reuses the first ZIP and its order while queued, in progress or ready.
+
+When the ZIP is ready, each requester gets an email with its size, expiry date and a button
+linking to `${APP_BASE_URL}/galleries/<shootId>?zip=<archiveId>`. Both IDs are URL-encoded.
+The gallery uses the `zip` query parameter to offer the download. The link contains no sign-in
+token. Use the existing 90-day session or offer a new sign-in link if the session has expired.
+
 A ZIP expires seven days after completion by default. To resume, send `Range: bytes=<offset>-`
 and the original `ETag` in `If-Range`. Append a `206` response or replace the partial file on `200`.
 After failure or expiry, POST again for a new ZIP. For `NO_SPACE`, ask the studio to free disk space first.

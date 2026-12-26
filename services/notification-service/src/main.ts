@@ -19,6 +19,7 @@ import { NotificationEventHandler } from './events/NotificationEventHandler.js';
 import {
   invitationCreatedEventSchema,
   galleryReadyEventSchema,
+  archiveReadyEventSchema,
   guestInvitedEventSchema,
   magicLinkRequestedEventSchema,
   shootUpdatedEventSchema,
@@ -47,13 +48,14 @@ export async function startService(): Promise<{ stop: () => Promise<void> }> {
   const handlers: Record<string, EventHandler> = {
     'invitation.created': (event) => handler.handleInvitationCreated(invitationCreatedEventSchema.parse(event)),
     'gallery.ready': (event) => handler.handleGalleryReady(galleryReadyEventSchema.parse(event)),
+    'archive.ready': (event) => handler.handleArchiveReady(archiveReadyEventSchema.parse(event)),
     'guest.invited': (event) => handler.handleGuestInvited(guestInvitedEventSchema.parse(event)),
     'magic.link.requested': (event) => handler.handleMagicLinkRequested(magicLinkRequestedEventSchema.parse(event)),
     'shoot.updated': (event) => handler.handleShootUpdated(shootUpdatedEventSchema.parse(event)),
     'magic.link.expiring': (event) => handler.handleMagicLinkExpiring(magicLinkExpiringEventSchema.parse(event))
   };
   const consumer = new KafkaConsumer(kafka, appConfig.serviceName, handlers);
-  await consumer.start(['invitations', 'shoots', 'magic-links']);
+  await consumer.start(['invitations', 'shoots', 'magic-links', 'archives']);
 
   // eslint-disable-next-line no-console
   console.log(`${appConfig.serviceName} consuming events on port ${appConfig.port}`);

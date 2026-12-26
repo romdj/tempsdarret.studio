@@ -9,11 +9,13 @@
 import {
   InvitationCreatedEvent,
   GalleryReadyEvent,
+  ArchiveReadyEvent,
   GuestInvitedEvent,
   MagicLinkRequestedEvent,
   ShootUpdatedEvent,
   MagicLinkExpiringEvent
 } from '../shared/contracts/notifications.events.js';
+import { appConfig } from '../config/app.config.js';
 import { EmailService } from '../services/EmailService.js';
 import { EventPublisher } from '@tempsdarret/shared/messaging';
 import { generateId } from '../shared/utils/id.js';
@@ -74,6 +76,36 @@ export class NotificationEventHandler {
       shootId: event.shootId,
       correlationId: generateId()
     });
+  }
+
+  async handleArchiveReady(event: ArchiveReadyEvent): Promise<void> {
+    const shootId = encodeURIComponent(event.shootId);
+    const archiveId = encodeURIComponent(event.archiveId);
+    const galleryUrl = `${appConfig.appBaseUrl}/galleries/${shootId}?zip=${archiveId}`;
+    const mb = event.finalSize / 1024 ** 2;
+    const archiveSize = mb >= 1024 ? `${Number((mb / 1024).toFixed(1))} GB` : `${Math.ceil(mb)} MB`;
+
+    for (const recipientEmail of event.requestedBy) {
+      try {
+        const result = await this.emailService.sendArchiveReadyEmail({
+          recipientEmail,
+          variables: {
+            clientName: 'Valued Client',
+            eventName: event.shootTitle ?? 'your gallery',
+            archiveSize,
+            expirationDate: event.expiresAt,
+            galleryUrl
+          },
+          shootId: event.shootId,
+          correlationId: event.archiveId
+        });
+        if (!result.success) {
+          console.error('ZIP email failed', event.archiveId, result.error);
+        }
+      } catch (error) {
+        console.error('ZIP email failed', event.archiveId, error);
+      }
+    }
   }
 
   async handleGuestInvited(event: GuestInvitedEvent): Promise<void> {

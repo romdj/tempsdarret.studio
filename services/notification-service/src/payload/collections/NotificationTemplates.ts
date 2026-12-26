@@ -20,6 +20,7 @@ export const NotificationTemplates: CollectionConfig = {
         { label: 'Magic Link', value: 'magic-link' },
         { label: 'Guest Invitation', value: 'guest-invitation' },
         { label: 'Photos Ready', value: 'photos-ready' },
+        { label: 'ZIP Ready', value: 'archive-ready' },
         { label: 'Shoot Update', value: 'shoot-update' },
         { label: 'Reminder', value: 'reminder' },
         { label: 'Welcome', value: 'welcome' },

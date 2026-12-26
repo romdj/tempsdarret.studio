@@ -7,6 +7,7 @@
  */
 
 import { getPayload, type Payload } from 'payload';
+import { archiveReadyTemplate } from './archive-ready.js';
 import config from './payload.config.js';
 
 /* eslint-disable max-lines-per-function, max-lines, max-len */
@@ -331,6 +332,23 @@ Best regards,
       },
 
       {
+        name: 'ZIP Ready Email',
+        type: 'archive-ready',
+        channel: 'email',
+        language: 'en',
+        isActive: true,
+        priority: 10,
+        templates: archiveReadyTemplate,
+        variables: [
+          { name: 'clientName', description: 'Client full name', type: 'string', required: true },
+          { name: 'eventName', description: 'Shoot title', type: 'string', required: true },
+          { name: 'archiveSize', description: 'ZIP size in MB or GB', type: 'string', required: true },
+          { name: 'expirationDate', description: 'ZIP expiry date', type: 'date', required: true },
+          { name: 'galleryUrl', description: 'Gallery link for the ZIP', type: 'url', required: true },
+        ],
+      },
+
+      {
         name: 'Shoot Update Email',
         type: 'shoot-update',
         channel: 'email',
@@ -573,6 +591,14 @@ const seedTemplateVariables = async (payload: Payload): Promise<void> => {
       displayName: 'Total Photo Count',
       description: 'Total number of photos in the gallery',
       type: 'number',
+      category: 'system',
+      required: false,
+    },
+    {
+      name: 'archiveSize',
+      displayName: 'ZIP Size',
+      description: 'ZIP size in MB or GB',
+      type: 'string',
       category: 'system',
       required: false,
     },

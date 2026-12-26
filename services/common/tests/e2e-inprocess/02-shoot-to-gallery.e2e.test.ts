@@ -13,13 +13,15 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
  * Starts all six services with their own `npm start` entrypoint, each with its
  * own database, on a real Kafka and MongoDB, and uses only their HTTP API. The
  * links a person would find in their mailbox are read from the events that
- * trigger the emails (sending itself is a dry run).
+ * trigger the emails. The ZIP link is built during rendering, so we read it
+ * from the dry-run email instead.
  */
 
 const MONGO_URI = process.env.E2E_MONGO_URI ??
   'mongodb://admin:admin_password@localhost:27017/tempsdarret-e2e?authSource=admin';
 const KAFKA_BROKERS = process.env.E2E_KAFKA_BROKERS ?? 'localhost:9093';
-const TOPICS = ['shoots', 'users', 'files', 'invitations', 'notifications', 'magic-links', 'portfolio'];
+const TOPICS = ['shoots', 'users', 'files', 'invitations', 'notifications', 'magic-links', 'portfolio', 'archives'];
+const APP_BASE_URL = 'https://gallery.example.com';
 const STUDIO = 'studio@example.com';
 const RUN = Date.now();
 
@@ -54,6 +56,7 @@ describe('E2E: shoot → email → gallery → favourite → download', () => {
         PORT: String(PORTS[service]),
         MONGO_URI: databaseFor(service),
         KAFKA_BROKERS,
+        APP_BASE_URL,
         STORAGE_PATH: storage,
         JWT_SECRET: `e2e-${RUN}`,
         STUDIO_EMAILS: STUDIO,
@@ -112,7 +115,7 @@ describe('E2E: shoot → email → gallery → favourite → download', () => {
 
     collector = kafka.consumer({ groupId: `e2e-main-path-${RUN}` });
     await collector.connect();
-    await collector.subscribe({ topics: ['invitations', 'magic-links', 'notifications'], fromBeginning: false });
+    await collector.subscribe({ topics: ['invitations', 'magic-links', 'notifications', 'archives'], fromBeginning: false });
     await collector.run({
       eachMessage: async ({ message }) => { events.push(JSON.parse(String(message.value))); }
     });
@@ -225,6 +228,15 @@ describe('E2E: shoot → email → gallery → favourite → download', () => {
 
     const archive = await call('file', 'POST', '/files/archives', client.accessToken, { shootId, type: 'jpeg' });
     const { id } = (await archive.json() as Json).data;
+    await eventually(() => {
+      expect(events).toContainEqual(expect.objectContaining({
+        eventType: 'archive.ready',
+        data: expect.objectContaining({ archiveId: id, shootId, requestedBy: [emma] })
+      }));
+      const url = `${APP_BASE_URL}/galleries/${encodeURIComponent(shootId)}?zip=${encodeURIComponent(id)}`;
+      expect(logs.notification).toContain(`Would send archive-ready email to ${emma}`);
+      expect(logs.notification).toContain(url);
+    });
     const zip = await eventually(async () => {
       const res = await call('file', 'GET', `/files/archives/${id}/download`, client.accessToken);
       expect(res.status).toBe(200);

@@ -39,7 +39,13 @@ describe('notification template seed script', () => {
     const writes = cms.create.mock.calls.map(([args]) => args as CreateArgs);
     const templates = writes.filter(({ collection }) => collection === 'notification-templates');
     const variables = writes.filter(({ collection }) => collection === 'template-variables');
-    expect(templates.map(({ data }) => data.type)).toEqual(['magic-link', 'photos-ready', 'shoot-update']);
+    expect(templates.map(({ data }) => data.type)).toEqual(['magic-link', 'photos-ready', 'archive-ready', 'shoot-update']);
+    const archive = templates.find(({ data }) => data.type === 'archive-ready')!.data;
+    for (const body of [archive.templates.text, archive.templates.html]) {
+      expect(body).toContain('{{archiveSize}}');
+      expect(body).toContain('{{formatDate expirationDate}}');
+      expect(body).toContain('{{galleryUrl}}');
+    }
     for (const { data } of templates) {
       expect(data).toMatchObject({ channel: 'email', language: 'en', isActive: true });
       expect(data.templates.subject).toContain('{{eventName}}');
@@ -51,7 +57,7 @@ describe('notification template seed script', () => {
     }
     expect(variables.map(({ data }) => data.name)).toEqual([
       'clientName', 'eventName', 'photographerName', 'photographerEmail',
-      'magicLinkUrl', 'expirationDate', 'eventDate', 'eventLocation', 'totalPhotoCount', 'galleryUrl',
+      'magicLinkUrl', 'expirationDate', 'eventDate', 'eventLocation', 'totalPhotoCount', 'archiveSize', 'galleryUrl',
     ]);
     expect(console.error).not.toHaveBeenCalled();
   });

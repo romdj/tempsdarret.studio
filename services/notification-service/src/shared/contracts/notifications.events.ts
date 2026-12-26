@@ -43,6 +43,17 @@ export const galleryReadyEventSchema = z.object({
 });
 export type GalleryReadyEvent = z.infer<typeof galleryReadyEventSchema>;
 
+export const archiveReadyEventSchema = z.object({
+  eventType: z.literal('archive.ready'),
+  archiveId: z.string(),
+  shootId: z.string(),
+  shootTitle: z.string().optional(),
+  requestedBy: z.array(z.string()),
+  finalSize: z.number().nonnegative(),
+  expiresAt: z.iso.datetime()
+});
+export type ArchiveReadyEvent = z.infer<typeof archiveReadyEventSchema>;
+
 // A client shares their gallery with family or a friend
 export const guestInvitedEventSchema = z.object({
   eventType: z.literal('guest.invited'),
@@ -146,6 +157,7 @@ export interface InvitationSentEvent {
 export type ConsumedEvent =
   | InvitationCreatedEvent
   | GalleryReadyEvent
+  | ArchiveReadyEvent
   | GuestInvitedEvent
   | MagicLinkRequestedEvent
   | ShootUpdatedEvent
@@ -161,6 +173,7 @@ export type PublishedEvent =
 export const CONSUMED_EVENT_TYPES = {
   INVITATION_CREATED: 'invitation.created',
   GALLERY_READY: 'gallery.ready',
+  ARCHIVE_READY: 'archive.ready',
   GUEST_INVITED: 'guest.invited',
   MAGIC_LINK_REQUESTED: 'magic.link.requested',
   SHOOT_UPDATED: 'shoot.updated',

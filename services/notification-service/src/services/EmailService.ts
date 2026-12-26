@@ -9,6 +9,7 @@
  */
 
 import { randomUUID } from 'crypto';
+import { archiveReadyTemplate } from '../payload/archive-ready.js';
 import { TemplateService } from './TemplateService.js';
 import { EmailRepository } from './repositories/EmailRepository.js';
 import {
@@ -43,6 +44,7 @@ const FALLBACK_TEMPLATES: Record<TemplateType, { subject: string; text: string; 
     text: 'Hi {{clientName}},\n\nYour gallery for {{eventName}} is now available: {{galleryUrl}}',
     html: '<p>Hi {{clientName}},</p><p>Your gallery for <strong>{{eventName}}</strong> is now available.</p><p><a href="{{galleryUrl}}">View your photos</a></p>'
   },
+  'archive-ready': archiveReadyTemplate,
   'shoot-update': {
     subject: 'Update on your {{eventName}} project',
     text: 'Hi {{clientName}},\n\n{{updateMessage}}',
@@ -76,6 +78,10 @@ export class EmailService {
 
   async sendPhotosReadyEmail(params: SendEmailParams): Promise<SendResult> {
     return this.sendTemplatedEmail('photos-ready', params);
+  }
+
+  async sendArchiveReadyEmail(params: SendEmailParams): Promise<SendResult> {
+    return this.sendTemplatedEmail('archive-ready', params);
   }
 
   async sendShootUpdateEmail(params: SendEmailParams): Promise<SendResult> {

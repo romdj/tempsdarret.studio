@@ -65,6 +65,9 @@ export class EmailRepository extends BaseNotificationRepository {
 
     if (this.dryRun || !this.resend) {
       console.log(`📧 [dry-run] Would send ${message.templateType} email to ${message.recipient.email}`);
+      if (message.templateType === 'archive-ready') {
+        console.log(message.content.message);
+      }
       return { success: true, messageId: `dry-run-${message.id}` };
     }
 
@@ -183,6 +186,7 @@ export class EmailRepository extends BaseNotificationRepository {
       'magic-link': '🔗 Access Your Photo Gallery',
       'guest-invitation': 'A gallery has been shared with you',
       'photos-ready': '📸 Your Photos Are Ready!',
+      'archive-ready': 'Your ZIP is ready',
       'shoot-update': '📝 Project Update',
       'reminder': '⏰ Gallery Access Reminder',
       'welcome': '👋 Welcome to Your Gallery',
