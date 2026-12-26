@@ -10,7 +10,14 @@ export interface GalleryPhoto {
   isFavourite: boolean;
 }
 
-const photoSchema = new Schema<GalleryPhoto>({
+export interface StoredPhoto extends GalleryPhoto {
+  isRaw: boolean;
+  stem: string;
+}
+
+const photoSchema = new Schema<StoredPhoto>({
+  isRaw: { type: Boolean, required: true },
+  stem: { type: String, required: true },
   // The file-service id, used to build image addresses
   id: { type: String, required: true, unique: true },
   shootId: { type: String, required: true },
@@ -23,4 +30,6 @@ const photoSchema = new Schema<GalleryPhoto>({
 // The gallery is always read for one shoot, in shooting order
 photoSchema.index({ shootId: 1, filename: 1 });
 
-export const PhotoModel = model<GalleryPhoto>('Photo', photoSchema);
+photoSchema.index({ shootId: 1, stem: 1, isRaw: 1 });
+
+export const PhotoModel = model<StoredPhoto>('Photo', photoSchema);

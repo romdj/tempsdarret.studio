@@ -2,7 +2,7 @@ import { describe, it, expect, beforeAll, afterAll, beforeEach } from 'vitest';
 import type { FastifyInstance, LightMyRequestResponse } from 'fastify';
 import { authHeaders } from '@tempsdarret/shared/auth/testing';
 import { createServer } from '../../src/server';
-import { GalleryService } from '../../src/services/gallery.service';
+import { GalleryService, fileProcessedEventSchema } from '../../src/services/gallery.service';
 import { guestEventHandlers } from '../../src/persistence/guests';
 import { PhotoRepository } from '../../src/persistence/photo.repository';
 
@@ -74,6 +74,26 @@ describe('Client gallery', () => {
     await deliver();
     const { data } = (await asClient('GET', '/gallery')).json();
     expect(data.photos.map((photo: { id: string }) => photo.id)).toEqual(['f-9']);
+  });
+
+  it.each(['raw', 'jpeg'])('shows only the JPEG when %s arrives first', async (first) => {
+    for (const fileType of [first, first === 'raw' ? 'jpeg' : 'raw']) {
+      await gallery.handleFileProcessed(fileProcessedEventSchema.parse({
+        fileId: fileType, shootId, fileType, processingStatus: 'completed',
+        filename: fileType === 'raw' ? 'DSC_1.edit.NEF' : 'dsc_1.EDIT.JPG', width: 1200, height: 800
+      }));
+    }
+    await deliver();
+    const ids = async () => (await asClient('GET', '/gallery')).json().data.photos
+      .map((photo: { id: string }) => photo.id);
+    expect(await ids()).toEqual(['jpeg', 'f-9', 'f-10']);
+    expect(published[0]?.data).toMatchObject({ totalPhotos: 3 });
+    expect((await asClient('PUT', '/favourites/raw')).statusCode).toBe(404);
+    expect((await asClient('PUT', '/favourites/jpeg')).statusCode).toBe(200);
+
+    await gallery.handleFileDeleted('jpeg');
+    expect(await ids()).toEqual(['raw', 'f-9', 'f-10']);
+    expect((await asClient('PUT', '/favourites/raw')).statusCode).toBe(200);
   });
 
   it('keeps favourites, even when the photo is processed again', async () => {

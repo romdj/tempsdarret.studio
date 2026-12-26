@@ -7,6 +7,7 @@ export const fileProcessedEventSchema = z.object({
   fileId: z.string(),
   shootId: z.string(),
   filename: z.string(),
+  fileType: z.string().optional(),
   processingStatus: z.enum(['pending', 'processing', 'completed', 'failed']),
   // Only photos that got web versions have dimensions
   width: z.number().optional(),
@@ -35,7 +36,7 @@ export class GalleryService {
     if (processingStatus !== 'completed' || width === undefined || height === undefined) {
       return;
     }
-    await this.photoRepository.save({ id: fileId, shootId, filename, width, height });
+    await this.photoRepository.save({ id: fileId, shootId, filename, width, height }, event.fileType === 'raw');
   }
 
   async handleFileDeleted(fileId: string): Promise<void> {
