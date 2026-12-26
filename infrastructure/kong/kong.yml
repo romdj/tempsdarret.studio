@@ -6,8 +6,6 @@ _format_version: "3.0"
 # One Kong service per public resource. The public prefix is stripped and the
 # service URL carries the path the microservice really answers on, e.g.
 #   /api/v1/shoots/42  ->  http://shoot-service:3005/shoots/42
-#
-# notification-service has no entry: it only consumes events, it serves no HTTP.
 
 services:
   - name: users
@@ -73,6 +71,18 @@ services:
         paths:
           - /api/v1/shoots
         methods: [GET, POST, PUT, PATCH, DELETE]
+        strip_path: true
+        preserve_host: false
+
+  # The photographer's view of emails that did not go out
+  - name: emails
+    url: http://notification-service:3007/emails
+    tags: [microservice, notification-service]
+    routes:
+      - name: emails
+        paths:
+          - /api/v1/emails
+        methods: [GET, POST]
         strip_path: true
         preserve_host: false
 

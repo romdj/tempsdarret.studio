@@ -108,7 +108,7 @@ All services are accessible through Kong on port **8000**:
 | Portfolio Service | `/api/v1/portfolios`, `/api/v1/galleries` | `http://portfolio-service:3004` |
 | Shoot Service | `/api/v1/shoots` | `http://shoot-service:3005` |
 | File Service | `/api/v1/files` | `http://file-service:3006` |
-| Notification Service | `/api/v1/notifications` | `http://notification-service:3007` |
+| Notification Service | `/api/v1/emails` | `http://notification-service:3007` |
 
 ## Plugins Enabled
 

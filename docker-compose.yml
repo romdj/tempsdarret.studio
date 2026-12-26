@@ -258,7 +258,12 @@ services:
         condition: service_healthy
     networks:
       - tempsdarret_microservices
-    # No ports and no health check: it only listens to events
+    healthcheck:
+      test: ["CMD", "wget", "--spider", "-q", "http://127.0.0.1:3007/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      start_period: 60s
 
   # ============================================================================
   # API Gateway (Single Public Entry Point)
@@ -337,7 +342,7 @@ services:
       file-service:
         condition: service_healthy
       notification-service:
-        condition: service_started
+        condition: service_healthy
     networks:
       - tempsdarret_microservices
     healthcheck:

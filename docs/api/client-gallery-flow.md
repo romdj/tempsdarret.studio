@@ -94,3 +94,18 @@ absent), and `GET /files/:photoId/download` with `resolution=thumb|medium|high`.
 This includes web versions of RAW photos. Guests cannot get originals or ZIPs
 or choose favourites. The same person can be the client of one shoot and a guest
 of another.
+
+## Emails that did not go out (studio)
+
+Every email is saved before it is sent. When the provider is down, or our API key
+is wrong, it is tried again after 1, 2, 4... minutes, at most an hour apart, for 24
+hours. A refused address fails at once. For the photographer only:
+
+| Call | Answer |
+|---|---|
+| `GET /emails?status=&shootId=` | the last 100, newest first: `{ data: [{ id, recipient, type, shootId, status, attempts, lastError, createdAt, nextAttemptAt, sentAt }] }` |
+| `POST /emails/:id/retry` | tries for another 24 hours. `404 NOT_FOUND`, `409 NOT_FAILED`, or `409 LINK_EXPIRED`: the link inside no longer works, so invite the person again. |
+
+`status` is `pending`, `sent`, `failed` or `simulated`. `sent` means the provider
+accepted the email, not that it arrived. `simulated` means `RESEND_API_KEY` is not
+set and nobody received it. The answer never contains the link or the text of an email.
