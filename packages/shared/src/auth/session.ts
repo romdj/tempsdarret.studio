@@ -53,9 +53,6 @@ export const readSession = async (token: string): Promise<Session | null> => {
   }
 };
 
-export const canAccessShoot = (session: Session, shootId: string): boolean =>
-  session.role === 'photographer' || session.shootIds.includes(shootId);
-
 export const ownsShoot = (session: Session, shoot: { id: string; studioId: string }): boolean =>
   session.role === 'photographer'
     ? !!session.studioId && session.studioId === shoot.studioId

@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { SignJWT } from 'jose';
 import Fastify, { type FastifyInstance } from 'fastify';
-import { canAccessShoot, ownsShoot, enforceAccess, issueSession, readSession, type Session } from '../../src/auth';
+import { ownsShoot, enforceAccess, issueSession, readSession, type Session } from '../../src/auth';
 
 const client: Session = { email: 'emma@example.com', role: 'client', shootIds: ['shoot-1'] };
 const photographer: Session = { email: 'studio@example.com', role: 'photographer', studioId: 'a', shootIds: [] };
@@ -48,9 +48,9 @@ describe('session', () => {
   });
 
   it('limits a client to their own shoots', () => {
-    expect(canAccessShoot(client, 'shoot-1')).toBe(true);
-    expect(canAccessShoot(client, 'shoot-2')).toBe(false);
-    expect(canAccessShoot(photographer, 'shoot-2')).toBe(true);
+    expect(ownsShoot(client, { id: 'shoot-1', studioId: 'b' })).toBe(true);
+    expect(ownsShoot(client, { id: 'shoot-2', studioId: 'a' })).toBe(false);
+    expect(ownsShoot(photographer, { id: 'shoot-2', studioId: 'a' })).toBe(true);
   });
 });
 
