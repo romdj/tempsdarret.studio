@@ -6,9 +6,9 @@ Thank you for contributing to the photographer portfolio and client portal platf
 ## 📋 Quick Start
 
 1. **Clone** the repository (no forking needed)
-2. **Work directly on `main`** with short-lived feature branches (< 1 day)
+2. **Work directly on `dev`** with short-lived feature branches (< 1 day)
 3. **Use conventional commits** for all changes
-4. **Push frequently** to `main` (multiple times per day)
+4. **Push frequently** to `dev` (multiple times per day)
 5. **Use feature flags** for incomplete features
 
 ## 🏗️ Project Structure
@@ -54,6 +54,7 @@ work is merged to `dev`, and `dev` goes to `main` only when the owner decides.
 - **Use feature flags for incomplete features**
 - **Push to `dev` multiple times per day**
 - **No long-lived feature branches**
+- **Pull requests stay small**: 30 files at most, or about a 5 minute read. Split anything larger
 
 ## 🚀 Development Process
 
