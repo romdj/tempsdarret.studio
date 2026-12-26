@@ -86,6 +86,10 @@ services:
         methods: [GET, POST, PUT, PATCH, DELETE]
         strip_path: true
         preserve_host: false
+        # Pass photos and ZIPs straight through instead of copying them to the
+        # gateway's disk first
+        request_buffering: false
+        response_buffering: false
     plugins:
       # A gallery page loads hundreds of thumbnails, and RAW files and videos are
       # far larger than an API call, so photos get their own limits.
