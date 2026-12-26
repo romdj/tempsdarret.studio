@@ -31,22 +31,29 @@ export const invitationCreatedEventSchema = z.object({
 });
 export type InvitationCreatedEvent = z.infer<typeof invitationCreatedEventSchema>;
 
-export const shootCompletedEventSchema = z.object({
-  eventType: z.literal('shoot.completed'),
+// The photos are online (published by the invitation service, with a fresh link)
+export const galleryReadyEventSchema = z.object({
+  eventType: z.literal('gallery.ready'),
   shootId: z.string(),
   clientEmail: z.string(),
-  clientName: z.string().optional(),
-  shootDetails: z.object({
-    eventName: z.string(),
-    eventType: z.string(),
-    totalPhotoCount: z.number(),
-    eventDate: z.string().optional(),
-    photographerName: z.string()
-  }),
+  eventName: z.string(),
+  totalPhotoCount: z.number(),
   galleryUrl: z.string(),
   timestamp: z.string()
 });
-export type ShootCompletedEvent = z.infer<typeof shootCompletedEventSchema>;
+export type GalleryReadyEvent = z.infer<typeof galleryReadyEventSchema>;
+
+// Someone asked for a new link; no shoot when it is the photographer signing in
+export const magicLinkRequestedEventSchema = z.object({
+  eventType: z.literal('magic.link.requested'),
+  email: z.string(),
+  shootId: z.string().optional(),
+  shootTitle: z.string().optional(),
+  magicLinkUrl: z.string(),
+  expirationDate: z.string(),
+  timestamp: z.string()
+});
+export type MagicLinkRequestedEvent = z.infer<typeof magicLinkRequestedEventSchema>;
 
 export const shootUpdatedEventSchema = z.object({
   eventType: z.literal('shoot.updated'),
@@ -124,7 +131,8 @@ export interface InvitationSentEvent {
 // Union types
 export type ConsumedEvent =
   | InvitationCreatedEvent
-  | ShootCompletedEvent
+  | GalleryReadyEvent
+  | MagicLinkRequestedEvent
   | ShootUpdatedEvent
   | MagicLinkExpiringEvent;
 
@@ -137,7 +145,8 @@ export type PublishedEvent =
 // Event type constants
 export const CONSUMED_EVENT_TYPES = {
   INVITATION_CREATED: 'invitation.created',
-  SHOOT_COMPLETED: 'shoot.completed', 
+  GALLERY_READY: 'gallery.ready',
+  MAGIC_LINK_REQUESTED: 'magic.link.requested',
   SHOOT_UPDATED: 'shoot.updated',
   MAGIC_LINK_EXPIRING: 'magic.link.expiring',
 } as const;

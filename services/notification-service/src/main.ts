@@ -18,7 +18,8 @@ import { EmailService } from './services/EmailService.js';
 import { NotificationEventHandler } from './events/NotificationEventHandler.js';
 import {
   invitationCreatedEventSchema,
-  shootCompletedEventSchema,
+  galleryReadyEventSchema,
+  magicLinkRequestedEventSchema,
   shootUpdatedEventSchema,
   magicLinkExpiringEventSchema
 } from './shared/contracts/notifications.events.js';
@@ -44,7 +45,8 @@ export async function startService(): Promise<{ stop: () => Promise<void> }> {
   // Consume invitation/shoot events → send email + publish delivery events.
   const handlers: Record<string, EventHandler> = {
     'invitation.created': (event) => handler.handleInvitationCreated(invitationCreatedEventSchema.parse(event)),
-    'shoot.completed': (event) => handler.handleShootCompleted(shootCompletedEventSchema.parse(event)),
+    'gallery.ready': (event) => handler.handleGalleryReady(galleryReadyEventSchema.parse(event)),
+    'magic.link.requested': (event) => handler.handleMagicLinkRequested(magicLinkRequestedEventSchema.parse(event)),
     'shoot.updated': (event) => handler.handleShootUpdated(shootUpdatedEventSchema.parse(event)),
     'magic.link.expiring': (event) => handler.handleMagicLinkExpiring(magicLinkExpiringEventSchema.parse(event))
   };

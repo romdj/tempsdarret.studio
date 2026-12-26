@@ -30,8 +30,8 @@ export interface SendEmailParams {
 const FALLBACK_TEMPLATES: Record<TemplateType, { subject: string; text: string; html: string }> = {
   'magic-link': {
     subject: 'Access your {{eventName}} gallery',
-    text: 'Hi {{clientName}},\n\nYour photos from {{eventName}} are ready. Access your gallery here: {{magicLinkUrl}}\n\nThis link expires on {{expirationDate}}.',
-    html: '<p>Hi {{clientName}},</p><p>Your photos from <strong>{{eventName}}</strong> are ready.</p><p><a href="{{magicLinkUrl}}">Access your gallery</a></p><p>This link expires on {{expirationDate}}.</p>'
+    text: 'Hi {{clientName}},\n\nHere is your private link for {{eventName}}: {{magicLinkUrl}}\n\nIt works once, until {{formatDate expirationDate}}, and keeps you signed in on that device.',
+    html: '<p>Hi {{clientName}},</p><p>Here is your private link for <strong>{{eventName}}</strong>.</p><p><a href="{{magicLinkUrl}}">Access your gallery</a></p><p>It works once, until {{formatDate expirationDate}}, and keeps you signed in on that device.</p>'
   },
   'photos-ready': {
     subject: 'Your {{eventName}} photos are ready',
@@ -45,8 +45,8 @@ const FALLBACK_TEMPLATES: Record<TemplateType, { subject: string; text: string; 
   },
   reminder: {
     subject: 'Reminder: your {{eventName}} gallery access',
-    text: 'Hi {{clientName}},\n\nThis is a reminder that your gallery link expires on {{expirationDate}}: {{magicLinkUrl}}',
-    html: '<p>Hi {{clientName}},</p><p>Your gallery link expires on {{expirationDate}}.</p><p><a href="{{magicLinkUrl}}">Access your gallery</a></p>'
+    text: 'Hi {{clientName}},\n\nThis is a reminder that your gallery link expires on {{formatDate expirationDate}}: {{magicLinkUrl}}',
+    html: '<p>Hi {{clientName}},</p><p>Your gallery link expires on {{formatDate expirationDate}}.</p><p><a href="{{magicLinkUrl}}">Access your gallery</a></p>'
   },
   welcome: {
     subject: 'Welcome to Temps D’arrêt',
