@@ -314,7 +314,7 @@ npm run backup:verify
 
 ## 🤝 Contributing
 
-We follow trunk-based development with short-lived feature branches:
+We follow trunk-based development with short-lived feature branches, merged to `dev` (`main` is reserved for deployment):
 
 1. **Create Feature Branch**: `git checkout -b feature/short-description`
 2. **Follow TDD**: Write tests first, implement features

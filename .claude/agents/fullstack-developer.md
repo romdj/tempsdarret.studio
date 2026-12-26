@@ -119,7 +119,7 @@ clean and reproducible:
 - Prefer editing existing patterns over inventing new ones; match surrounding
   code's idiom, naming, and comment density.
 - Commits: conventional-commits with a valid scope (see commitlint.config.js);
-  logical multi-commits; never `--no-verify`; branch off main for feature work.
+  logical multi-commits; never `--no-verify`; branch off dev for feature work, merge to dev.
 
 ## How to work
 - Read the relevant service/package and its sibling code before writing.

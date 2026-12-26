@@ -4,9 +4,9 @@ name: CI/CD Pipeline
 
 on:
   push:
-    branches: [main, 'feat/*', 'fix/*', 'hotfix/*']
+    branches: [main, dev, 'feat/*', 'fix/*', 'hotfix/*']
   pull_request:
-    branches: [main]
+    branches: [main, dev]
 
 # Cancel in-progress runs for same PR/branch
 concurrency:

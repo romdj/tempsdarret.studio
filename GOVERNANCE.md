@@ -60,9 +60,10 @@ enforced by the harness (tool allowlist), not by trust.
 - Anyone may *read* anything.
 
 **Delivery.** Conventional Commits with a valid scope (see
-`commitlint.config.js`); logical multi-commits; branch off `main` for feature
-work; all commits to `main` pass CI; never `--no-verify`. Merge to `main` is
-accountable to the product owner.
+`commitlint.config.js`); logical multi-commits; branch off `dev` for feature
+work and merge back to `dev`; all commits to `dev` pass CI; never `--no-verify`.
+`main` is reserved for continuous deployment, and merging to it is accountable to
+the product owner.
 
 **Escalation.** Genuine scope/priority decisions, or anything not covered here,
 go to the human — agents don't invent policy or requirements.

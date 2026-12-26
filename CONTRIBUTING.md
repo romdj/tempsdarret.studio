@@ -39,16 +39,20 @@ We use **Trunk-Based Development** for fast iteration and continuous delivery.
 
 | Branch Type | Purpose | Lifespan | Example |
 |-------------|---------|----------|---------|
-| `main` | Single source of truth | Permanent | `main` |
+| `dev` | The trunk: all work lands here | Permanent | `dev` |
+| `main` | Reserved for continuous deployment | Permanent | `main` |
 | Feature | Short-lived development | < 1 day | `feat/portfolio-filtering` |
 | Hotfix | Critical production fixes | < 2 hours | `hotfix/security-patch` |
 
+`main` will deploy automatically once the infrastructure is ready. Until then,
+work is merged to `dev`, and `dev` goes to `main` only when the owner decides.
+
 ### Key Principles
 
-- **All commits to `main` must pass CI/CD**
+- **All commits to `dev` must pass CI/CD**
 - **Feature branches live < 24 hours**
 - **Use feature flags for incomplete features**
-- **Push to `main` multiple times per day**
+- **Push to `dev` multiple times per day**
 - **No long-lived feature branches**
 
 ## 🚀 Development Process
@@ -75,21 +79,21 @@ cd shared && npm run build && cd ..
 ### Trunk-Based Development Workflow
 
 ```bash
-# Start from latest main
-git checkout main
-git pull origin main
+# Start from latest dev
+git checkout dev
+git pull origin dev
 
-# Option 1: Work directly on main (preferred for small changes)
+# Option 1: Work directly on dev (preferred for small changes)
 # Make changes and commit frequently
 git commit -m "feat(portfolio): add client favorite marking system"
-git push origin main
+git push origin dev
 
 # Option 2: Short-lived feature branch (max 1 day)
 git checkout -b feat/client-gallery-improvements
 # Work, commit, and merge same day
-git checkout main && git merge feat/client-gallery-improvements
+git checkout dev && git merge feat/client-gallery-improvements
 git branch -d feat/client-gallery-improvements
-git push origin main
+git push origin dev
 ```
 
 ### Development with Conventional Commits
@@ -149,7 +153,7 @@ if (FEATURES.ENABLE_NEW_GALLERY_UI) {
 ```
 
 **Trunk-Based Requirements:**
-- ✅ All commits to `main` must pass CI/CD
+- ✅ All commits to `dev` must pass CI/CD
 - ✅ Feature branches live < 24 hours
 - ✅ Use feature flags for multi-commit features
 - ✅ Push frequently (multiple times per day)
