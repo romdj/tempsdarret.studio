@@ -24,7 +24,10 @@ vi.mock('resend', () => ({
 // TemplateService sources templates from Payload CMS (lazy dynamic import);
 // mock it the same way tests/unit/services/TemplateService.test.ts does.
 vi.mock('payload', () => ({
-  default: mockPayload
+  getPayload: vi.fn(async () => mockPayload)
+}));
+vi.mock('../../src/payload/payload.config.js', () => ({
+  default: {}
 }));
 
 describe('Notification Service Performance Tests', () => {
