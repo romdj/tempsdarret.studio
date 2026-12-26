@@ -40,6 +40,7 @@ const fileSchema = new Schema<FileDocument>({
   },
   size: { type: Number, required: true, min: 0 },
   mimeType: { type: String, required: true },
+  studioId: { type: String, required: true, index: true },
   shootId: { type: String, required: true, index: true },
   storagePath: { type: String, required: true, unique: true },
   publicUrl: { type: String },
@@ -69,6 +70,7 @@ const fileSchema = new Schema<FileDocument>({
 // Archive schema
 const archiveSchema = new Schema<ArchiveDocument>({
   _id: { type: String, required: true }, // UUID, also used to name the ZIP
+  studioId: { type: String, required: true, index: true },
   shootId: { type: String, required: true, index: true },
   type: { 
     type: String, 
@@ -160,6 +162,7 @@ function transformFileDocument(doc: FileDocument): FileModel {
     size: doc.size,
     mimeType: doc.mimeType,
     shootId: doc.shootId,
+    studioId: doc.studioId,
     storagePath: doc.storagePath,
     publicUrl: doc.publicUrl,
     thumbnailUrl: doc.thumbnailUrl,
@@ -178,6 +181,7 @@ function transformArchiveDocument(doc: ArchiveDocument): ArchiveModel {
   return {
     id: String(doc._id),
     shootId: doc.shootId,
+    studioId: doc.studioId,
     type: doc.type,
     size: doc.size,
     downloadUrl: doc.downloadUrl,

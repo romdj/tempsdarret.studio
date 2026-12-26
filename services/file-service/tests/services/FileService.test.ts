@@ -15,6 +15,7 @@ import { Model } from 'mongoose';
 // Mock dependencies. The model is a constructor (`new this.fileModel(...)`),
 // so it must be a `vi.fn()` with the static query methods attached.
 const mockFileModel = vi.fn() as any;
+mockFileModel.findOne = vi.fn();
 mockFileModel.findById = vi.fn();
 mockFileModel.find = vi.fn();
 mockFileModel.countDocuments = vi.fn();
@@ -28,6 +29,7 @@ function buildSavedFileDoc(overrides: Record<string, unknown>): Record<string, u
     _id: 'file123',
     filename: 'test.jpg',
     shootId: 'shoot123',
+    studioId: 'a',
     size: 0,
     mimeType: 'image/jpeg',
     storagePath: '/2024/01/test-file.jpg',
@@ -89,7 +91,7 @@ describe('FileService', () => {
       fileData: Buffer.from('test file content'),
       originalName: 'test.jpg',
       mimeType: 'image/jpeg',
-      shootId: 'shoot123',
+      shoot: { id: 'shoot123', studioId: 'a', isDelivered: false },
       tags: ['portrait', 'wedding'],
     };
 
@@ -240,6 +242,7 @@ describe('FileService', () => {
   describe('listFiles', () => {
     it('should filter by photographer-only files', async () => {
       const mockQuery = {
+        studioId: 'a',
         shootId: 'shoot123',
         photographerOnly: true,
       };
@@ -259,6 +262,7 @@ describe('FileService', () => {
       await fileService.listFiles(mockQuery);
 
       expect(mockFileModel.find).toHaveBeenCalledWith({
+        studioId: 'a',
         shootId: 'shoot123',
         photographerOnly: true,
       });
@@ -266,6 +270,7 @@ describe('FileService', () => {
 
     it('should filter by file types including sidecar/config', async () => {
       const mockQuery = {
+        studioId: 'a',
         type: 'sidecar' as FileType,
       };
 
@@ -284,8 +289,18 @@ describe('FileService', () => {
       await fileService.listFiles(mockQuery);
 
       expect(mockFileModel.find).toHaveBeenCalledWith({
+        studioId: 'a',
         type: 'sidecar',
       });
+    });
+  });
+
+  it('limits ZIP selections to the stored shoot and studio in the query', async () => {
+    mockFileModel.find.mockReturnValue({ exec: vi.fn().mockResolvedValue([]) });
+    const shoot = { id: 'shoot123', studioId: 'a', isDelivered: true };
+    await fileService.getFilesByIds(['one', 'two'], shoot);
+    expect(mockFileModel.find).toHaveBeenCalledWith({
+      _id: { $in: ['one', 'two'] }, shootId: shoot.id, studioId: shoot.studioId,
     });
   });
 
@@ -299,6 +314,7 @@ describe('FileService', () => {
         size: 50 * 1024 * 1024, // 50MB
         storagePath: '/path/to/file.jpg',
         shootId: 'shoot123',
+        studioId: 'a',
         mimeType: 'image/jpeg',
         processingStatus: 'completed',
         createdAt: '2024-01-01T00:00:00Z',
@@ -334,6 +350,7 @@ describe('FileService', () => {
         size: 1024, // 1KB
         storagePath: '/path/to/file.jpg',
         shootId: 'shoot123',
+        studioId: 'a',
         mimeType: 'image/jpeg',
         processingStatus: 'completed',
         createdAt: '2024-01-01T00:00:00Z',
@@ -362,19 +379,21 @@ describe('FileService', () => {
         size: 1024,
         storagePath: '/path/to/file.jpg',
         shootId: 'shoot123',
+        studioId: 'a',
         mimeType: 'image/jpeg',
         processingStatus: 'completed',
         createdAt: '2024-01-01T00:00:00Z',
         updatedAt: '2024-01-01T00:00:00Z',
       };
 
-      mockFileModel.findById.mockResolvedValue(mockFile);
+      mockFileModel.findOne.mockResolvedValue(mockFile);
       mockStorageService.deleteFile.mockResolvedValue();
       mockStorageService.deleteChunks.mockResolvedValue();
       mockFileModel.deleteOne.mockResolvedValue({ deletedCount: 1 });
 
-      const result = await fileService.deleteFile(fileId);
+      const result = await fileService.deleteFile(fileId, 'a');
 
+      expect(mockFileModel.findOne).toHaveBeenCalledWith({ _id: fileId, studioId: 'a' });
       expect(result).toBe(true);
       expect(mockStorageService.deleteFile).toHaveBeenCalledWith(mockFile.storagePath);
       expect(mockStorageService.deleteChunks).toHaveBeenCalledWith(fileId);
@@ -382,9 +401,9 @@ describe('FileService', () => {
     });
 
     it('should return false for non-existent file', async () => {
-      mockFileModel.findById.mockResolvedValue(null);
+      mockFileModel.findOne.mockResolvedValue(null);
 
-      const result = await fileService.deleteFile('nonexistent');
+      const result = await fileService.deleteFile('nonexistent', 'a');
 
       expect(result).toBe(false);
       expect(mockStorageService.deleteFile).not.toHaveBeenCalled();

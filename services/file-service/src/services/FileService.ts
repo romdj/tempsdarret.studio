@@ -5,6 +5,7 @@
 
 /* global NodeJS */
 
+import type { Shoot } from '../persistence/shoots.js';
 import { Model } from 'mongoose';
 import { StorageService, FileStats } from './StorageService.js';
 import { ProcessingService } from './ProcessingService.js';
@@ -33,7 +34,7 @@ export interface FileUploadData {
   fileData: Buffer;
   originalName: string;
   mimeType: string;
-  shootId: string;
+  shoot: Shoot;
   tags?: string[];
 }
 
@@ -77,7 +78,8 @@ export class FileService {
     // Create file DTO
     const createDTO: CreateFileDTO = {
       originalName: data.originalName,
-      shootId: data.shootId,
+      shootId: data.shoot.id,
+      studioId: data.shoot.studioId,
       size: data.fileData.length,
       mimeType: data.mimeType,
       storagePath,
@@ -105,7 +107,7 @@ export class FileService {
     await this.eventEmitter.emitFileUploaded({
       fileId,
       originalName: data.originalName,
-      shootId: data.shootId,
+      shootId: data.shoot.id,
       size: data.fileData.length,
       mimeType: data.mimeType,
       storagePath,
@@ -132,13 +134,14 @@ export class FileService {
   /**
    * List files with filtering and pagination
    */
-  async listFiles(query: FileQuery): Promise<FileListResult> {
+  async listFiles(query: FileQuery & { studioId: string }): Promise<FileListResult> {
     const page = query.page ?? 1;
     const limit = Math.min(query.limit ?? 20, 100); // Max 100 items per page
     const skip = (page - 1) * limit;
 
     // Build filter
     const filter = {
+      studioId: query.studioId,
       ...(query.shootId && { shootId: query.shootId }),
       ...(query.type && { type: query.type }),
       ...(query.processingStatus && { processingStatus: query.processingStatus }),
@@ -203,8 +206,8 @@ export class FileService {
   /**
    * Delete file and cleanup storage
    */
-  async deleteFile(fileId: string): Promise<boolean> {
-    const doc = await this.fileModel.findById(fileId);
+  async deleteFile(fileId: string, studioId: string): Promise<boolean> {
+    const doc = await this.fileModel.findOne({ _id: fileId, studioId });
     if (!doc) {
       return false;
     }
@@ -219,7 +222,7 @@ export class FileService {
     await this.storageService.deleteVariants(fileId);
 
     // Delete from database
-    await this.fileModel.deleteOne({ _id: fileId });
+    await this.fileModel.deleteOne({ _id: fileId, studioId });
 
     // Emit file deleted event
     await this.eventEmitter.emitFileDeleted({
@@ -282,9 +285,9 @@ export class FileService {
   /**
    * Get files by shoot ID
    */
-  async getFilesByShootId(shootId: string): Promise<FileModel[]> {
+  async getFilesByShootId(shoot: Shoot): Promise<FileModel[]> {
     const docs = await this.fileModel
-      .find({ shootId })
+      .find({ shootId: shoot.id, studioId: shoot.studioId })
       .sort({ createdAt: -1 })
       .exec();
     
@@ -301,9 +304,9 @@ export class FileService {
   /**
    * Get files by IDs
    */
-  async getFilesByIds(fileIds: string[]): Promise<FileModel[]> {
+  async getFilesByIds(fileIds: string[], shoot: Shoot): Promise<FileModel[]> {
     const docs = await this.fileModel
-      .find({ _id: { $in: fileIds } })
+      .find({ _id: { $in: fileIds }, shootId: shoot.id, studioId: shoot.studioId })
       .exec();
     
     return docs.map(transformFileDocument);

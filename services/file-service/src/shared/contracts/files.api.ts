@@ -25,6 +25,7 @@ export interface FileModel {
   size: number;
   mimeType: string;
   shootId: string;
+  studioId: string;
   storagePath: string;
   publicUrl?: string;
   thumbnailUrl?: string;
@@ -66,6 +67,7 @@ export interface CreateArchiveRequest {
 export interface ArchiveModel {
   id: string;
   includesPhotographerOnly: boolean;
+  studioId: string;
   shootId: string;
   type: ArchiveType;
   size: number;

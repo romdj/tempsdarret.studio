@@ -1,6 +1,8 @@
-import { signIn } from '@tempsdarret/shared/auth/testing';
-import { describe, it, expect, beforeAll, afterAll, vi } from 'vitest';
-import { mkdtemp, rm } from 'node:fs/promises';
+import { shootEventHandlers } from '../../src/persistence/shoots.js';
+import mongoose from 'mongoose';
+import { authHeaders, signIn } from '@tempsdarret/shared/auth/testing';
+import { describe, it, expect, beforeAll, beforeEach, afterAll, vi } from 'vitest';
+import { mkdtemp, readdir, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import type { FastifyInstance } from 'fastify';
@@ -12,17 +14,22 @@ describe('File upload over HTTP', () => {
   let dir: string;
   const events: { topic: string; event: Record<string, unknown> }[] = [];
 
-  const upload = async (jpeg: Buffer, name = 'photo.jpg'): Promise<string> => {
+  const postPhoto = async (jpeg: Buffer, name: string, shootId: string, headers = {}) => {
     const form = new FormData();
-    form.append('shootId', 'shoot-1');
+    form.append('shootId', shootId);
+    form.append('studioId', 'b');
     form.append('file', new Blob([new Uint8Array(jpeg)], { type: 'image/jpeg' }), name);
     const encoded = new Response(form);
-    const res = await app.inject({
+    return app.inject({
       method: 'POST',
       url: '/files',
-      headers: { 'content-type': encoded.headers.get('content-type') ?? '' },
+      headers: { ...headers, 'content-type': encoded.headers.get('content-type') ?? '' },
       payload: Buffer.from(await encoded.arrayBuffer())
     });
+  };
+
+  const upload = async (jpeg: Buffer, name = 'photo.jpg'): Promise<string> => {
+    const res = await postPhoto(jpeg, name, 'shoot-1');
     expect(res.json(), res.body).toMatchObject({ success: true, data: { shootId: 'shoot-1' } });
     return res.json().data.id as string;
   };
@@ -54,9 +61,53 @@ describe('File upload over HTTP', () => {
     await signIn(app);
   });
 
+  beforeEach(async () => {
+    await shootEventHandlers['shoot.created']({ shootId: 'shoot-1', studioId: 'tempsdarret' });
+  });
+
   afterAll(async () => {
     await app?.close();
     await rm(dir, { recursive: true, force: true });
+  });
+
+  it('hides another studio’s photos and ZIPs and leaves storage unchanged', async () => {
+    const jpeg = await jpegOf(40, 30);
+    const fileId = await upload(jpeg);
+    await processed(fileId);
+    const payload = { shootId: 'shoot-1', type: 'jpeg', studioId: 'b' };
+    const created = await app.inject({ method: 'POST', url: '/files/archives', payload });
+    const archive = `/files/archives/${created.json().data.id}`;
+    const file = `/files/${fileId}`;
+    const zip = await vi.waitFor(async () => {
+      const res = await app.inject(`${archive}/download`);
+      expect(res.statusCode).toBe(200);
+      return res.rawPayload;
+    });
+    const contents = async () => (await readdir(dir, { recursive: true })).sort();
+    const before = await contents();
+    const headers = await authHeaders({ studioId: 'b' });
+    for (const url of ['/files', '/files?shootId=shoot-1&studioId=tempsdarret']) {
+      const list = await app.inject({ url, headers });
+      expect(list.json()).toMatchObject({ data: [], pagination: { total: 0 } });
+    }
+    for (const url of [file, `${file}/download`, `${file}/download?resolution=high`, archive, `${archive}/download`]) {
+      expect((await app.inject({ url, headers })).statusCode).toBe(404);
+    }
+    for (const shootId of ['shoot-1', 'unknown']) {
+      expect((await postPhoto(jpeg, 'extra.jpg', shootId, headers)).statusCode).toBe(404);
+      const res = await app.inject({
+        method: 'POST', url: '/files/archives', headers, payload: { ...payload, shootId }
+      });
+      expect(res.statusCode).toBe(404);
+    }
+    expect((await app.inject({ method: 'DELETE', url: file, headers })).statusCode).toBe(404);
+    expect(await contents()).toEqual(before);
+    for (const model of ['File', 'Archive']) {
+      const records = await mongoose.model(model).find().lean();
+      expect(records).toMatchObject([{ studioId: 'tempsdarret' }]);
+    }
+    expect((await app.inject(`${file}/download`)).rawPayload).toEqual(jpeg);
+    expect((await app.inject(`${archive}/download`)).rawPayload).toEqual(zip);
   });
 
   it('stores a multipart JPEG and serves the same bytes back', async () => {

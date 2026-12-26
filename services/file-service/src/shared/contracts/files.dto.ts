@@ -9,6 +9,7 @@ import { FileModel, FileType, ProcessingStatus, VariantResolution } from './file
 export interface CreateFileDTO {
   originalName: string;
   shootId: string;
+  studioId: string;
   size: number;
   mimeType: string;
   storagePath: string;
@@ -91,6 +92,7 @@ export interface FileStatsDTO {
 export function validateCreateFileDTO(dto: Partial<CreateFileDTO>): dto is CreateFileDTO {
   return (
     typeof dto.originalName === 'string' &&
+    typeof dto.studioId === 'string' &&
     typeof dto.shootId === 'string' &&
     typeof dto.size === 'number' &&
     dto.size > 0 &&
@@ -121,6 +123,7 @@ export function toFileModel(dto: CreateFileDTO, id: string): FileModel {
     size: dto.size,
     mimeType: dto.mimeType,
     shootId: dto.shootId,
+    studioId: dto.studioId,
     storagePath: dto.storagePath,
     processingStatus: 'pending',
     tags: dto.tags,

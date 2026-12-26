@@ -10,6 +10,10 @@ import { FileService } from '../../src/services/FileService.js';
 import { ArchiveService } from '../../src/services/ArchiveService.js';
 import { FileModel } from '../../src/shared/contracts/files.api.js';
 
+vi.mock('../../src/persistence/shoots.js', () => ({
+  findShoot: async () => ({ id: 'shoot123', studioId: 'a', isDelivered: false }),
+}));
+
 // Mock services
 const mockFileService = {
   uploadFile: vi.fn(),
@@ -33,7 +37,7 @@ const createMockRequest = (params?: any, query?: any, body?: any, headers?: any)
   query: query || {},
   body: body || {},
   headers: headers || {},
-  session: { email: 'studio@example.com', role: 'photographer', shootIds: [] },
+  session: { email: 'studio@example.com', role: 'photographer', studioId: 'a', shootIds: [] },
 });
 
 const createMockReply = () => {
@@ -53,9 +57,25 @@ describe('FileHandlers', () => {
     fileHandlers = new FileHandlers(mockFileService, mockArchiveService);
   });
 
+  it('rejects a foreign shoot before starting an upload or ZIP', async () => {
+    const request = createMockRequest({}, {}, {
+      shootId: 'shoot123', studioId: 'b', file: { data: Buffer.from('photo') }, type: 'jpeg',
+    });
+    request.session.studioId = 'b';
+    const reply = createMockReply();
+    await fileHandlers.uploadFile(request as any, reply as any);
+    expect(reply.code).toHaveBeenCalledWith(404);
+    expect(mockFileService.uploadFile).not.toHaveBeenCalled();
+    const archiveReply = createMockReply();
+    await fileHandlers.createArchive(request as any, archiveReply as any);
+    expect(archiveReply.code).toHaveBeenCalledWith(404);
+    expect(mockArchiveService.createArchive).not.toHaveBeenCalled();
+  });
+
   describe('downloadFile (ADR-026 compliance)', () => {
     const mockFile: FileModel = {
       id: 'file123',
+      studioId: 'a',
       filename: 'test.jpg',
       type: 'jpeg',
       size: 1024 * 1024, // 1MB
@@ -66,6 +86,14 @@ describe('FileHandlers', () => {
       createdAt: '2024-01-01T00:00:00Z',
       updatedAt: '2024-01-01T00:00:00Z',
     };
+
+    it('hides a different studio’s file before checking storage', async () => {
+      mockFileService.getFileById.mockResolvedValue({ ...mockFile, studioId: 'b' });
+      const reply = createMockReply();
+      await fileHandlers.downloadFile(createMockRequest({ fileId: mockFile.id }) as any, reply as any);
+      expect(reply.code).toHaveBeenCalledWith(404);
+      expect(mockFileService.getFileStats).not.toHaveBeenCalled();
+    });
 
     it('should include Content-Length header for progress bars (ADR-026)', async () => {
       const request = createMockRequest({ fileId: 'file123' });
@@ -201,6 +229,7 @@ describe('FileHandlers', () => {
   describe('downloadArchive (ADR-026 compliance)', () => {
     const mockArchive = {
       id: 'archive123',
+      studioId: 'a',
       shootId: 'shoot123',
       type: 'complete' as const,
       size: 500 * 1024 * 1024, // 500MB
@@ -310,6 +339,7 @@ describe('FileHandlers', () => {
 
       const mockUploadedFile: FileModel = {
         id: 'file123',
+        studioId: 'a',
         filename: 'test.jpg',
         type: 'jpeg',
         size: mockUploadData.file.data.length,
@@ -330,7 +360,7 @@ describe('FileHandlers', () => {
         fileData: mockUploadData.file.data,
         originalName: mockUploadData.file.filename,
         mimeType: mockUploadData.file.mimetype,
-        shootId: mockUploadData.shootId,
+        shoot: { id: mockUploadData.shootId, studioId: 'a', isDelivered: false },
         tags: mockUploadData.tags,
       });
 
@@ -355,6 +385,7 @@ describe('FileHandlers', () => {
 
       const mockSidecarFile: FileModel = {
         id: 'file123',
+        studioId: 'a',
         filename: 'IMG_001.xmp',
         type: 'sidecar',
         size: mockSidecarData.file.data.length,
@@ -438,6 +469,7 @@ describe('FileHandlers', () => {
 
       const listedFile: FileModel = {
         id: 'file123',
+        studioId: 'a',
         filename: 'test.jpg',
         type: 'jpeg',
         size: 1024 * 1024,
@@ -464,6 +496,7 @@ describe('FileHandlers', () => {
       const result = await fileHandlers.listFiles(request as any, reply as any);
 
       expect(mockFileService.listFiles).toHaveBeenCalledWith({
+        studioId: 'a',
         shootId: 'shoot123',
         type: 'jpeg',
         photographerOnly: false,

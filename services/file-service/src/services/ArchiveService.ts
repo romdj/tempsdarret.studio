@@ -9,6 +9,7 @@ import archiver from 'archiver';
 import { createWriteStream, createReadStream } from 'fs';
 import fs from 'fs/promises';
 import path from 'path';
+import type { Shoot } from '../persistence/shoots.js';
 import { Model } from 'mongoose';
 import { FileService } from './FileService.js';
 import { EventEmitter } from './EventEmitter.js';
@@ -25,7 +26,7 @@ import {
 import { generateId } from '../shared/utils/id.js';
 
 export interface CreateArchiveRequest {
-  shootId: string;
+  shoot: Shoot;
   type: ArchiveType;
   fileIds?: string[];
   includePhotographerOnly?: boolean;
@@ -71,13 +72,11 @@ export class ArchiveService {
     
     // Get files to include in archive
     let files = request.fileIds 
-      ? await this.fileService.getFilesByIds(request.fileIds)
-      : await this.fileService.getFilesByShootId(request.shootId);
+      ? await this.fileService.getFilesByIds(request.fileIds, request.shoot)
+      : await this.fileService.getFilesByShootId(request.shoot);
 
     // Filter files by archive type
     files = this.filterFilesByType(files, request.type)
-      // Ids come from the caller: never let them reach into another shoot
-      .filter(file => file.shootId === request.shootId)
       .filter(file => request.includePhotographerOnly === true || !file.photographerOnly);
     
     if (files.length === 0) {
@@ -97,7 +96,8 @@ export class ArchiveService {
 
     const archiveDoc = new this.archiveModel({
       _id: archiveId,
-      shootId: request.shootId,
+      studioId: request.shoot.studioId,
+      shootId: request.shoot.id,
       type: request.type,
       size: 0, // Will be updated when archive is completed
       downloadUrl: `/files/archives/${archiveId}/download`,
@@ -112,7 +112,7 @@ export class ArchiveService {
     // Emit archive created event
     await this.eventEmitter.emitArchiveCreated({
       archiveId,
-      shootId: request.shootId,
+      shootId: request.shoot.id,
       archiveType: request.type,
       fileCount: files.length,
       estimatedSize,
@@ -137,9 +137,9 @@ export class ArchiveService {
   /**
    * Get archives by shoot ID
    */
-  async getArchivesByShootId(shootId: string): Promise<ArchiveModel[]> {
+  async getArchivesByShootId(shoot: Shoot): Promise<ArchiveModel[]> {
     const docs = await this.archiveModel
-      .find({ shootId })
+      .find({ shootId: shoot.id, studioId: shoot.studioId })
       .sort({ createdAt: -1 })
       .exec();
     

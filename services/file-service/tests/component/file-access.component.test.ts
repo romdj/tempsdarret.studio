@@ -2,7 +2,7 @@ import { describe, it, expect, beforeAll, afterAll, beforeEach } from 'vitest';
 import type { FastifyInstance } from 'fastify';
 import mongoose from 'mongoose';
 import { guestEventHandlers } from '../../src/persistence/guests.js';
-import { markDelivered } from '../../src/persistence/delivered-shoots.js';
+import { shootEventHandlers, findShoot } from '../../src/persistence/shoots.js';
 import { authHeaders } from '@tempsdarret/shared/auth/testing';
 
 /** What a signed-in client can and cannot reach. */
@@ -18,10 +18,11 @@ describe('File access', () => {
   afterAll(async () => { await app?.close(); });
 
   beforeEach(async () => {
-    await markDelivered('shoot-1');
-    await markDelivered('shoot-2');
+    for (const shootId of ['shoot-1', 'shoot-2']) {
+      await shootEventHandlers['shoot.delivered']({ shootId, studioId: 'a' });
+    }
     const file = (id: string, shootId: string, extra = {}) => ({
-      _id: id, shootId, filename: `${id}.jpg`, type: 'jpeg', size: 1, mimeType: 'image/jpeg',
+      _id: id, shootId, studioId: 'a', filename: `${id}.jpg`, type: 'jpeg', size: 1, mimeType: 'image/jpeg',
       storagePath: `${id}.jpg`, processingStatus: 'completed', photographerOnly: false, ...extra
     });
     await mongoose.model('File').create([
@@ -42,6 +43,19 @@ describe('File access', () => {
     headers: await authHeaders({ email: 'emma@example.com', role: 'client', shootIds: ['shoot-1'] })
   });
 
+  it('keeps delivery when creation arrives late or repeats', async () => {
+    const event = { shootId: 'shoot-1', studioId: 'a' };
+    await shootEventHandlers['shoot.created'](event);
+    await shootEventHandlers['shoot.created'](event);
+    expect(await findShoot(event.shootId)).toMatchObject({ studioId: 'a', isDelivered: true });
+    expect((await asClient('/files/mine')).statusCode).toBe(200);
+  });
+
+  it.each(['shoot.created', 'shoot.delivered'] as const)('requires a studio on %s', async (type) => {
+    await expect(shootEventHandlers[type]({ shootId: 'invalid' })).rejects.toThrow();
+    expect(await findShoot('invalid')).toBeNull();
+  });
+
   it('refuses anyone who is not signed in', async () => {
     for (const url of ['/files', '/files/mine', '/files/mine/download']) {
       expect((await app.inject({ url })).statusCode).toBe(401);
@@ -54,11 +68,35 @@ describe('File access', () => {
   });
 
   it('keeps everything hidden until the shoot is delivered', async () => {
-    await mongoose.model('DeliveredShoot').deleteMany({});
+    await mongoose.model('FileShoot').deleteMany({});
+    await shootEventHandlers['shoot.created']({ shootId: 'shoot-1', studioId: 'a' });
     expect((await asClient('/files?shootId=shoot-1')).statusCode).toBe(403);
     expect((await asClient('/files/mine/download')).statusCode).toBe(404);
     const archive = await asClient('/files/archives', 'POST', { shootId: 'shoot-1', type: 'jpeg' });
     expect(archive.statusCode).toBe(403);
+  });
+
+  it('lets a client see their delivered shoots from different studios', async () => {
+    await shootEventHandlers['shoot.delivered']({ shootId: 'shoot-3', studioId: 'b' });
+    await mongoose.model('File').create({
+      _id: 'another', shootId: 'shoot-3', studioId: 'b', filename: 'another.jpg', type: 'jpeg',
+      size: 1, mimeType: 'image/jpeg', storagePath: 'another.jpg', photographerOnly: false
+    });
+    const headers = await authHeaders({ role: 'client', shootIds: ['shoot-1', 'shoot-3'] });
+    for (const [shootId, id] of [['shoot-1', 'mine'], ['shoot-3', 'another']]) {
+      const list = await app.inject({ url: `/files?shootId=${shootId}`, headers });
+      expect(list.json().data).toMatchObject([{ id }]);
+      expect((await app.inject({ url: `/files/${id}`, headers })).statusCode).toBe(200);
+    }
+  });
+
+  it('does not give a photographer guest access through a matching email', async () => {
+    const email = 'guest@example.com';
+    await guestEventHandlers['guest.invited']({ shootId: 'shoot-1', guestEmail: email });
+    const headers = await authHeaders({ email, studioId: 'b' });
+    const res = await app.inject({ url: '/files/mine/download?resolution=high', headers });
+    expect(res.statusCode).toBe(404);
+    expect(res.json().error.code).toBe('FILE_NOT_FOUND');
   });
 
   it('refuses a list that is not limited to one of their shoots', async () => {

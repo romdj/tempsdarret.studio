@@ -4,9 +4,9 @@
  */
 
 import { FastifyRequest, FastifyReply } from 'fastify';
-import { canAccessShoot, sessionOf, type Session } from '@tempsdarret/shared/auth';
+import { ownsShoot, sessionOf, type Session } from '@tempsdarret/shared/auth';
 import { isGuest } from '../persistence/guests.js';
-import { isDelivered } from '../persistence/delivered-shoots.js';
+import { findShoot, type Shoot } from '../persistence/shoots.js';
 import { FileService } from '../services/FileService.js';
 import { ArchiveService } from '../services/ArchiveService.js';
 import {
@@ -34,27 +34,37 @@ export interface FileUploadMultipart {
 const isResolution = (value: string): value is Resolution =>
   value === 'original' || VARIANT_RESOLUTIONS.some((resolution) => resolution === value);
 
-// Clients see a shoot once it is delivered, not while photos are being sorted
-const canSeeShoot = async (session: Session, shootId: string): Promise<boolean> =>
-  session.role === 'photographer' ||
-  (canAccessShoot(session, shootId) && await isDelivered(shootId));
+const visibleShoot = async (session: Session, shootId: string): Promise<Shoot | null> => {
+  const shoot = await findShoot(shootId);
+  return shoot && ownsShoot(session, shoot) && (session.role === 'photographer' || shoot.isDelivered)
+    ? shoot : null;
+};
 
-// Editing files (sidecars, Photoshop projects) stay with the photographer
-const canAccessFile = async (session: Session, file: FileModel): Promise<boolean> =>
-  session.role === 'photographer' ||
-  (!file.photographerOnly && await canSeeShoot(session, file.shootId));
+const shootNotFound = (reply: FastifyReply): ApiError => {
+  reply.code(404);
+  return { success: false, error: { code: 'SHOOT_NOT_FOUND', message: 'Shoot not found' } };
+};
 
-// Guests get the web and print sizes, never the original, RAW files or a ZIP
+const canAccess = async (session: Session, item: FileModel | ArchiveModel): Promise<boolean> => {
+  if (session.role === 'photographer') {
+    return ownsShoot(session, { id: item.shootId, studioId: item.studioId });
+  }
+  if ('includesPhotographerOnly' in item ? item.includesPhotographerOnly : item.photographerOnly) {
+    return false;
+  }
+  const shoot = await visibleShoot(session, item.shootId);
+  return shoot !== null && shoot.studioId === item.studioId;
+};
+
 const canDownloadAsGuest = async (
   session: Session, file: FileModel, resolution: Resolution
-): Promise<boolean> =>
-  resolution !== 'original' && !file.photographerOnly &&
-  await isGuest(file.shootId, session.email) && await isDelivered(file.shootId);
-
-// A photographer's archive may hold editing files, so clients cannot fetch it
-const canAccessArchive = async (session: Session, archive: ArchiveModel): Promise<boolean> =>
-  session.role === 'photographer' ||
-  (!archive.includesPhotographerOnly && await canSeeShoot(session, archive.shootId));
+): Promise<boolean> => {
+  if (session.role !== 'client' || resolution === 'original' || file.photographerOnly) {
+    return false;
+  }
+  const shoot = await findShoot(file.shootId);
+  return !!shoot?.isDelivered && shoot.studioId === file.studioId && await isGuest(file.shootId, session.email);
+};
 
 export class FileHandlers {
   constructor(
@@ -83,11 +93,16 @@ export class FileHandlers {
         };
       }
 
+      const shoot = await visibleShoot(sessionOf(request), shootId);
+      if (!shoot) {
+        return shootNotFound(reply);
+      }
+
       const fileModel = await this.fileService.uploadFile({
         fileData: file.data,
         originalName: file.filename,
         mimeType: file.mimetype,
-        shootId,
+        shoot,
         tags,
       });
 
@@ -117,7 +132,10 @@ export class FileHandlers {
     try {
       const session = sessionOf(request);
       const isClient = session.role === 'client';
-      if (isClient && !await canSeeShoot(session, request.query.shootId ?? '')) {
+      const studioId = isClient
+        ? (await visibleShoot(session, request.query.shootId ?? ''))?.studioId
+        : session.studioId;
+      if (!studioId) {
         reply.code(403);
         return {
           success: false,
@@ -125,7 +143,7 @@ export class FileHandlers {
         };
       }
       const query = isClient ? { ...request.query, photographerOnly: false } : request.query;
-      const result = await this.fileService.listFiles(query);
+      const result = await this.fileService.listFiles({ ...query, studioId });
 
       return {
         success: true,
@@ -155,7 +173,7 @@ export class FileHandlers {
       const { fileId } = request.params;
       const file = await this.fileService.getFileById(fileId);
 
-      if (!file || !await canAccessFile(sessionOf(request), file)) {
+      if (!file || !await canAccess(sessionOf(request), file)) {
         reply.code(404);
         return {
           success: false,
@@ -208,7 +226,7 @@ export class FileHandlers {
 
       const session = sessionOf(request);
       if (!file || !(
-        await canAccessFile(session, file) || await canDownloadAsGuest(session, file, resolution)
+        await canAccess(session, file) || await canDownloadAsGuest(session, file, resolution)
       )) {
         reply.code(404).send({
           success: false,
@@ -291,7 +309,12 @@ export class FileHandlers {
   ): Promise<SuccessResponse<{ deleted: boolean }> | ApiError> {
     try {
       const { fileId } = request.params;
-      const deleted = await this.fileService.deleteFile(fileId);
+      const { studioId } = sessionOf(request);
+      const deleted = studioId && await this.fileService.deleteFile(fileId, studioId);
+      if (!deleted) {
+        reply.code(404);
+        return { success: false, error: { code: 'FILE_NOT_FOUND', message: 'File not found' } };
+      }
 
       return {
         success: true,
@@ -319,7 +342,11 @@ export class FileHandlers {
     try {
       const { shootId, type, fileIds } = request.body;
       const session = sessionOf(request);
-      if (!await canSeeShoot(session, shootId)) {
+      const shoot = await visibleShoot(session, shootId);
+      if (!shoot) {
+        if (session.role === 'photographer') {
+          return shootNotFound(reply);
+        }
         reply.code(403);
         return {
           success: false,
@@ -328,7 +355,7 @@ export class FileHandlers {
       }
       
       const archive = await this.archiveService.createArchive({
-        shootId,
+        shoot,
         type,
         fileIds,
         includePhotographerOnly: session.role === 'photographer',
@@ -361,7 +388,7 @@ export class FileHandlers {
       const { archiveId } = request.params;
       const archive = await this.archiveService.getArchiveById(archiveId);
 
-      if (!archive || !await canAccessArchive(sessionOf(request), archive)) {
+      if (!archive || !await canAccess(sessionOf(request), archive)) {
         reply.code(404);
         return {
           success: false,
@@ -400,7 +427,7 @@ export class FileHandlers {
       const { archiveId } = request.params;
       const archive = await this.archiveService.getArchiveById(archiveId);
 
-      if (archive?.status !== 'completed' || !await canAccessArchive(sessionOf(request), archive)) {
+      if (archive?.status !== 'completed' || !await canAccess(sessionOf(request), archive)) {
         reply.code(404).send({
           success: false,
           error: {
