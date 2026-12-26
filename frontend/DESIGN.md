@@ -142,12 +142,14 @@ Purposeful, one orchestrated moment, everything else restrained. **All gated on
 - **Bilingual FR (primary) / EN** from the start.
 - All copy through an i18n layer — recommend **Paraglide (inlang)** for SvelteKit (type-safe,
   tree-shaken, SSR-friendly).
-- **Locale lives in the URL** — decided. Base locale **French is unprefixed** (`/`,
-  `/portfolio`, …); English is prefixed (`/en`, `/en/portfolio`, …). This is Paraglide's
-  idiomatic pattern and needs no custom redirect code.
+- **Locale lives in the URL** — decided. **Both languages are prefixed**: `/fr`, `/fr/portfolio`, …
+  and `/en`, `/en/portfolio`, …. An unprefixed address carries no language, which is what lets a
+  first visit follow the browser. With French unprefixed, Paraglide would read every bare address
+  as French and never look at the browser.
 - Detection order (Paraglide `strategy`): explicit **URL** wins, then a saved **cookie**, then
-  the browser's **Accept-Language**, finally falling back to **French**. Handled entirely by
-  Paraglide's middleware — no hand-written redirect logic.
+  the browser's **Accept-Language**, finally falling back to **French**.
+- An unprefixed address redirects to the detected language. Paraglide's middleware does this when a
+  server handles the request. The static site has no server, so CloudFront has to do it there.
 - Header **FR/EN switch** swaps the locale segment and preserves the rest of the route.
   `lang`/`dir` attributes set per locale on `<html>`.
 
@@ -196,7 +198,7 @@ one. The `(admin)`/`(client)` portal layouts and their own internal screens keep
 
 **Decided (foundational):** monochrome+cream palette & tonal-role theming (`data-color-mode`) ·
 Montserrat scale · light+dark · cream as second surface · bilingual FR/EN, URL-based locale
-routing (French unprefixed, English `/en`) · watermark-on-proofs (file-service) · discreet
+routing (`/fr` and `/en`, both prefixed) · watermark-on-proofs (file-service) · discreet
 vector logo · the pause/capture concept · timestamp motif · Header is auth-aware and shared
 across the whole site.
 

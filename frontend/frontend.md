@@ -35,19 +35,9 @@ The main user-facing application built with SvelteKit, TypeScript, and TailwindC
 - **Invite system** for sending magic links to clients
 - **Analytics dashboard** for business insights
 
-## Route Structure (Based on Sitemap)
-```
-/                           # Home page
-/portfolio                  # Portfolio overview
-/portfolio/weddings         # Wedding category
-/portfolio/portraits        # Portrait category
-/private/events            # Private events
-/professional-services/*    # Service detail pages
-/about                     # About page
-/contact                   # Contact page
-/portfolio{projectid}      # Direct project access (private)
-/admin/*                   # Admin interface (protected)
-```
+## Route Structure
+
+See [`sitemap.md`](../sitemap.md) for every page, its address and its tag.
 
 ## Architecture
 
