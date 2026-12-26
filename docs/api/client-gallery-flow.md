@@ -10,7 +10,7 @@ The whole path is tested in
 | Call | Who | Answer |
 |---|---|---|
 | `POST /magic-links` `{ "email" }` | anyone | Always `202`, whether or not the address is known. At most 3 links a minute per address. |
-| `GET /magic-links/:token` | anyone | `200` with `accessToken`, `expiresIn`, `role`, `shootId`, `shootIds` |
+| `GET /magic-links/:token` | anyone | `200` with `accessToken`, `expiresIn`, `role`, `shootId`, `shootIds` (their own), `guestShootIds` (shared with them) |
 
 The emailed link opens the website at `/auth/magic-link/:token`; that page makes
 the `GET` call. A link waits 7 days, works once, and signs the person in for 90
@@ -36,9 +36,29 @@ cookie. Images need the cookie, since an `<img>` cannot send a header.
 | `POST /files/archives` `{ shootId, type: "jpeg"\|"raw"\|"complete", fileIds? }` | client; the whole gallery, or a selection such as the favourites |
 | `GET /files/archives/:id/download` | client; `404` until the ZIP is ready |
 
-The gallery answers `{ data: { shoot, photos: [{ id, shootId, filename, width, height, isFavourite }] } }`,
-in shooting order. `width` and `height` are those of the largest web version.
+The gallery answers `{ data: { shoot, viewer, photos: [{ id, shootId, filename, width, height, isFavourite }] } }`,
+in shooting order. `width` and `height` are those of the largest web version. `viewer` is
+`photographer`, `client` or `guest`.
 
 Until a shoot is delivered, its gallery and files answer the client as if they did
 not exist. RAW files have no web version, so they are not in the gallery, but they
 are in `raw` and `complete` ZIPs. Sidecars and Photoshop files never reach clients.
+
+## Family and friends (scenario 3)
+
+The client can share a gallery with guests, and so can the photographer.
+
+| Call | Answer |
+|---|---|
+| `POST /invitations/guests` `{ shootId, email }` | `201` with `{ id, shootId, email, invitedAt }`, and emails the guest a link. Calling it again sends a fresh link. |
+| `GET /invitations/guests?shootId=` | the guests of that shoot |
+| `DELETE /invitations/guests/:id` | `204`. Access ends within moments, even on a device already signed in. |
+
+Refusals carry a `code`: `ALREADY_CLIENT` (409), `TOO_MANY_GUESTS` (409, 50 per
+shoot), `TOO_MANY_EMAILS` (429, 3 a minute per address), `SHOOT_NOT_FOUND` (404).
+
+A guest signs in with the same kind of link as a client. They can open
+`GET /shoots/:id/gallery`, without the client's favourites (`isFavourite` is
+absent), and `GET /files/:photoId/download` with `resolution=thumb|medium|high`.
+They get no originals, RAW files or ZIPs, and cannot choose favourites. The same
+person can be the client of one shoot and a guest of another.

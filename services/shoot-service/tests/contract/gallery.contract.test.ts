@@ -3,6 +3,7 @@ import type { FastifyInstance, LightMyRequestResponse } from 'fastify';
 import { authHeaders } from '@tempsdarret/shared/auth/testing';
 import { createServer } from '../../src/server';
 import { GalleryService } from '../../src/services/gallery.service';
+import { guestEventHandlers } from '../../src/persistence/guests';
 import { PhotoRepository } from '../../src/persistence/photo.repository';
 
 describe('Client gallery', () => {
@@ -95,6 +96,28 @@ describe('Client gallery', () => {
     expect((await asClient('GET', '/gallery', ['other'])).statusCode).toBe(404);
     expect((await asClient('PUT', '/favourites/f-9', ['other'])).statusCode).toBe(404);
     expect((await asClient('PUT', '/favourites/unknown')).statusCode).toBe(404);
+  });
+
+  it('shows a guest the photos without the favourites, until they are removed', async () => {
+    const guest = { shootId, guestEmail: 'aunt@example.com' };
+    const headers = await authHeaders({ email: 'aunt@example.com', role: 'client', shootIds: [] });
+    const open = async (): Promise<LightMyRequestResponse> =>
+      app.inject({ url: `/shoots/${shootId}/gallery`, headers });
+    await guestEventHandlers['guest.invited'](guest);
+    expect((await open()).statusCode).toBe(404);
+    await deliver();
+
+    const { data } = (await open()).json();
+    expect(data.viewer).toBe('guest');
+    expect(data.photos).toHaveLength(2);
+    expect(data.photos[0]).not.toHaveProperty('isFavourite');
+    const favourite = await app.inject({ method: 'PUT', url: `/shoots/${shootId}/favourites/f-9`, headers });
+    expect(favourite.statusCode).toBe(403);
+    // The shoot itself carries the client's address
+    expect((await app.inject({ url: `/shoots/${shootId}`, headers })).statusCode).toBe(404);
+
+    await guestEventHandlers['guest.removed'](guest);
+    expect((await open()).statusCode).toBe(404);
   });
 
   it('announces the delivery once', async () => {

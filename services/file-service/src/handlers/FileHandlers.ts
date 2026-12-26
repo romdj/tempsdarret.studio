@@ -5,6 +5,7 @@
 
 import { FastifyRequest, FastifyReply } from 'fastify';
 import { canAccessShoot, sessionOf, type Session } from '@tempsdarret/shared/auth';
+import { isGuest } from '../persistence/guests.js';
 import { isDelivered } from '../persistence/delivered-shoots.js';
 import { FileService } from '../services/FileService.js';
 import { ArchiveService } from '../services/ArchiveService.js';
@@ -42,6 +43,13 @@ const canSeeShoot = async (session: Session, shootId: string): Promise<boolean> 
 const canAccessFile = async (session: Session, file: FileModel): Promise<boolean> =>
   session.role === 'photographer' ||
   (!file.photographerOnly && await canSeeShoot(session, file.shootId));
+
+// Guests get the web and print sizes, never the original, RAW files or a ZIP
+const canDownloadAsGuest = async (
+  session: Session, file: FileModel, resolution: Resolution
+): Promise<boolean> =>
+  resolution !== 'original' && !file.photographerOnly &&
+  await isGuest(file.shootId, session.email) && await isDelivered(file.shootId);
 
 // A photographer's archive may hold editing files, so clients cannot fetch it
 const canAccessArchive = async (session: Session, archive: ArchiveModel): Promise<boolean> =>
@@ -198,7 +206,10 @@ export class FileHandlers {
       }
       const file = await this.fileService.getFileById(fileId);
 
-      if (!file || !await canAccessFile(sessionOf(request), file)) {
+      const session = sessionOf(request);
+      if (!file || !(
+        await canAccessFile(session, file) || await canDownloadAsGuest(session, file, resolution)
+      )) {
         reply.code(404).send({
           success: false,
           error: {
