@@ -3,14 +3,13 @@
  *
  * Consumes invitation/shoot events and sends the corresponding emails via
  * Resend, then publishes delivery events (e.g. invitation.sent). Kafka plumbing
- * uses the shared KafkaConsumer/KafkaEventPublisher; business logic lives in
+ * uses the shared KafkaConsumer/OutboxPublisher; business logic lives in
  * NotificationEventHandler.
  */
 
 import { fileURLToPath } from 'node:url';
 import mongoose from 'mongoose';
-import { Kafka } from 'kafkajs';
-import { KafkaConsumer, KafkaEventPublisher, type EventHandler } from '@tempsdarret/shared/messaging';
+import { createKafka, KafkaEventPublisher, OutboxPublisher, KafkaConsumer, type EventHandler } from '@tempsdarret/shared/messaging';
 import { appConfig } from './config/app.config.js';
 import { TemplateService } from './services/TemplateService.js';
 import { EmailRepository } from './services/repositories/EmailRepository.js';
@@ -33,8 +32,8 @@ import {
  * multiple in-process services share the connection.
  */
 export async function startService(): Promise<{ stop: () => Promise<void> }> {
-  const kafka = new Kafka({ clientId: appConfig.serviceName, brokers: appConfig.kafkaBrokers });
-  const eventPublisher = new KafkaEventPublisher(kafka);
+  const kafka = createKafka(appConfig.serviceName, appConfig.kafkaBrokers);
+  const eventPublisher = new OutboxPublisher(new KafkaEventPublisher(kafka));
 
   await mongoose.connect(appConfig.mongoUri);
   await eventPublisher.connect();
@@ -58,7 +57,7 @@ export async function startService(): Promise<{ stop: () => Promise<void> }> {
   await consumer.start(['invitations', 'shoots', 'magic-links', 'archives']);
 
   // eslint-disable-next-line no-console
-  console.log(`${appConfig.serviceName} consuming events on port ${appConfig.port}`);
+  console.log(`${appConfig.serviceName} started`);
 
   return {
     stop: async (): Promise<void> => {

@@ -1,7 +1,6 @@
 import { fileURLToPath } from 'node:url';
 import mongoose from 'mongoose';
-import { Kafka } from 'kafkajs';
-import { KafkaConsumer, type EventHandler } from '@tempsdarret/shared/messaging';
+import { createKafka, KafkaEventPublisher, OutboxPublisher, KafkaConsumer, type EventHandler } from '@tempsdarret/shared/messaging';
 import { appConfig } from './config/app.config';
 import {
   InvitationService,
@@ -12,7 +11,6 @@ import {
 } from './services/invitation.service';
 import { InvitationRepository } from './persistence/invitation.repository';
 import { MagicLinkRepository } from './persistence/magic-link.repository';
-import { KafkaEventPublisher } from './shared/messaging/event-publisher';
 import { createServer } from './server';
 
 /**
@@ -22,8 +20,8 @@ import { createServer } from './server';
  * since multiple in-process services share the connection.
  */
 export async function startService(): Promise<{ stop: () => Promise<void> }> {
-  const kafka = new Kafka({ clientId: appConfig.serviceName, brokers: appConfig.kafkaBrokers });
-  const eventPublisher = new KafkaEventPublisher(kafka);
+  const kafka = createKafka(appConfig.serviceName, appConfig.kafkaBrokers);
+  const eventPublisher = new OutboxPublisher(new KafkaEventPublisher(kafka));
 
   await mongoose.connect(appConfig.mongoUri);
   await eventPublisher.connect();
@@ -62,8 +60,8 @@ export async function startService(): Promise<{ stop: () => Promise<void> }> {
   return {
     stop: async (): Promise<void> => {
       await consumer.stop();
-      await eventPublisher.disconnect();
       await app.close();
+      await eventPublisher.disconnect();
     }
   };
 }

@@ -5,9 +5,8 @@
 
 import { fileURLToPath } from 'node:url';
 import { FastifyInstance } from 'fastify';
-import { Kafka } from 'kafkajs';
 import mongoose from 'mongoose';
-import { KafkaConsumer, KafkaEventPublisher, type EventPublisher } from '@tempsdarret/shared/messaging';
+import { createKafka, KafkaEventPublisher, OutboxPublisher, KafkaConsumer, type EventPublisher } from '@tempsdarret/shared/messaging';
 import { config } from './config/index.js';
 import { createServer } from './server.js';
 import { FileHandlers } from './handlers/FileHandlers.js';
@@ -165,11 +164,10 @@ async function main(): Promise<void> {
     // eslint-disable-next-line no-console
     console.log('Starting File Service...');
 
-    const kafka = new Kafka({ clientId: 'file-service', brokers: config.kafkaBrokers });
-    const eventPublisher = new KafkaEventPublisher(kafka);
-    await eventPublisher.connect();
-
+    const kafka = createKafka('file-service', config.kafkaBrokers);
+    const eventPublisher = new OutboxPublisher(new KafkaEventPublisher(kafka));
     const { app: fastify, services } = await buildApp(eventPublisher);
+    await eventPublisher.connect();
 
     const consumer = new KafkaConsumer(kafka, 'file-service', {
       ...guestEventHandlers,

@@ -1,10 +1,8 @@
 import { FastifyInstance } from 'fastify';
-import { Kafka } from 'kafkajs';
 import { z } from 'zod';
-import { KafkaConsumer } from '@tempsdarret/shared/messaging';
+import { createKafka, KafkaEventPublisher, OutboxPublisher, KafkaConsumer } from '@tempsdarret/shared/messaging';
 import { appConfig } from './config/app.config';
 import { dbConnection } from './config/database';
-import { EventPublisher } from './shared/messaging';
 import { GalleryService, fileProcessedEventSchema } from './services/gallery.service';
 import { guestEventHandlers } from './persistence/guests';
 import { PhotoRepository } from './persistence/photo.repository';
@@ -18,7 +16,7 @@ interface RuntimeConfig {
 
 class ShootServiceApp {
   private fastify: FastifyInstance | undefined;
-  private eventPublisher: EventPublisher | undefined;
+  private eventPublisher: OutboxPublisher | undefined;
   private consumer: KafkaConsumer | undefined;
 
   async start(): Promise<void> {
@@ -26,8 +24,8 @@ class ShootServiceApp {
     try {
       await dbConnection.connect({ uri: config.mongoUri });
 
-      const kafka = new Kafka({ clientId: 'shoot-service', brokers: config.kafkaBrokers });
-      this.eventPublisher = new EventPublisher(kafka);
+      const kafka = createKafka('shoot-service', config.kafkaBrokers);
+      this.eventPublisher = new OutboxPublisher(new KafkaEventPublisher(kafka));
       await this.eventPublisher.connect();
 
       this.fastify = await createServer({ logger: true, eventPublisher: this.eventPublisher });
@@ -55,9 +53,9 @@ class ShootServiceApp {
 
   async stop(): Promise<void> {
     await this.consumer?.stop();
-    await dbConnection.disconnect();
-    await this.eventPublisher?.disconnect();
     await this.fastify?.close();
+    await this.eventPublisher?.disconnect();
+    await dbConnection.disconnect();
   }
 
   getServer(): FastifyInstance {

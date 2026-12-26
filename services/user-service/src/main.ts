@@ -1,11 +1,9 @@
 import { fileURLToPath } from 'node:url';
 import mongoose from 'mongoose';
-import { Kafka } from 'kafkajs';
 import { appConfig } from './config/app.config';
 import { UserService, shootCreatedEventSchema } from './services/user.service';
 import { UserRepository } from './persistence/user.repository';
-import { KafkaEventPublisher } from './shared/messaging/event-publisher';
-import { KafkaConsumer, type EventHandler } from '@tempsdarret/shared/messaging';
+import { createKafka, KafkaEventPublisher, OutboxPublisher, KafkaConsumer, type EventHandler } from '@tempsdarret/shared/messaging';
 import { ShootCreatedConsumer } from './events/consumers/shoot-created.consumer';
 import { createServer } from './server';
 
@@ -17,10 +15,8 @@ import { createServer } from './server';
  * the caller owns that, since multiple in-process services share it.
  */
 export async function startService(): Promise<{ stop: () => Promise<void> }> {
-  const kafka = new Kafka({ clientId: appConfig.serviceName, brokers: appConfig.kafkaBrokers });
-  const eventPublisher = new KafkaEventPublisher(kafka);
-
-  await eventPublisher.connect();
+  const kafka = createKafka(appConfig.serviceName, appConfig.kafkaBrokers);
+  const eventPublisher = new OutboxPublisher(new KafkaEventPublisher(kafka));
 
   const userRepository = new UserRepository();
   const userService = new UserService(userRepository, eventPublisher);
@@ -31,6 +27,7 @@ export async function startService(): Promise<{ stop: () => Promise<void> }> {
     mongoUrl: appConfig.mongoUri,
     userService
   });
+  await eventPublisher.connect();
 
   // Consume shoot.created → create/verify client user (sequence diagram step 2).
   const shootCreatedConsumer = new ShootCreatedConsumer(userService);
@@ -48,8 +45,8 @@ export async function startService(): Promise<{ stop: () => Promise<void> }> {
   return {
     stop: async (): Promise<void> => {
       await consumer.stop();
-      await eventPublisher.disconnect();
       await app.close();
+      await eventPublisher.disconnect();
     }
   };
 }

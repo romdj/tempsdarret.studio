@@ -1,10 +1,9 @@
 import Fastify from 'fastify';
 import { fileURLToPath } from 'node:url';
-import { Kafka } from 'kafkajs';
 import { enforceAccess } from '@tempsdarret/shared/auth';
 import { appConfig } from './config/app.config.js';
 import { dbConnection } from './config/database.js';
-import { EventPublisher } from './shared/messaging/index.js';
+import { createKafka, KafkaEventPublisher, OutboxPublisher } from '@tempsdarret/shared/messaging';
 import { PortfolioService } from './services/portfolio.service.js';
 import { GalleryService } from './services/gallery.service.js';
 import { PortfolioHandlers } from './handlers/portfolio.handlers.js';
@@ -16,19 +15,14 @@ import { registerGalleryRoutes } from './handlers/gallery.routes.js';
 
 class PortfolioServiceApp {
   private readonly fastify: ReturnType<typeof Fastify>;
-  private readonly kafka: Kafka;
-  private readonly eventPublisher: EventPublisher;
+  private readonly eventPublisher: OutboxPublisher;
 
   constructor() {
     this.fastify = Fastify({ logger: true });
     enforceAccess(this.fastify);
 
-    this.kafka = new Kafka({
-      clientId: 'portfolio-service',
-      brokers: appConfig.kafkaBrokers,
-    });
-
-    this.eventPublisher = new EventPublisher(this.kafka);
+    const kafka = createKafka('portfolio-service', appConfig.kafkaBrokers);
+    this.eventPublisher = new OutboxPublisher(new KafkaEventPublisher(kafka));
   }
 
   async start(): Promise<void> {
@@ -38,7 +32,6 @@ class PortfolioServiceApp {
         uri: appConfig.mongoUri
       });
 
-      // Connect to Kafka
       await this.eventPublisher.connect();
 
       // Setup dependencies following functional structure
@@ -72,9 +65,9 @@ class PortfolioServiceApp {
   }
 
   async stop(): Promise<void> {
-    await dbConnection.disconnect();
-    await this.eventPublisher.disconnect();
     await this.fastify.close();
+    await this.eventPublisher.disconnect();
+    await dbConnection.disconnect();
   }
 
   getServer(): ReturnType<typeof Fastify> {
