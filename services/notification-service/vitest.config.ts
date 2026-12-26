@@ -1,3 +1,4 @@
+import path from 'path';
 import { defineConfig } from 'vitest/config';
 
 export default defineConfig({
@@ -21,6 +22,12 @@ export default defineConfig({
         'src/main.ts',
         '**/*.d.ts'
       ]
+    }
+  },
+  resolve: {
+    // Source, not dist, so the tests need no build first (like the other services)
+    alias: {
+      '@tempsdarret/shared': path.resolve(__dirname, '../../packages/shared/src')
     }
   }
 });
