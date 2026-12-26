@@ -4,7 +4,10 @@ import { issueSession, type Session } from './session.js';
 /** Headers for a signed-in request, for tests. */
 export const authHeaders = async (session: Partial<Session> = {}): Promise<{ authorization: string }> => {
   const { accessToken } = await issueSession(
-    { email: 'studio@example.com', role: 'photographer', shootIds: [], ...session },
+    {
+      email: 'studio@example.com', role: 'photographer', shootIds: [], ...session,
+      studioId: session.role === 'client' ? undefined : session.studioId ?? 'tempsdarret'
+    },
     '1h'
   );
   return { authorization: `Bearer ${accessToken}` };

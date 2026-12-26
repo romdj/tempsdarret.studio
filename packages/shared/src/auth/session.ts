@@ -2,14 +2,13 @@ import { SignJWT, jwtVerify } from 'jose';
 import { z } from 'zod';
 import { parseDuration } from '../config/duration.js';
 
-/**
- * Who is making a request. A client may only see the shoots listed in
- * `shootIds`; a photographer may see everything.
- */
 export const SessionSchema = z.object({
   email: z.string().email(),
   role: z.enum(['photographer', 'client']),
+  studioId: z.string().optional(),
   shootIds: z.array(z.string())
+}).refine((session) => session.role !== 'photographer' || !!session.studioId, {
+  message: 'A photographer session requires a studioId'
 });
 export type Session = z.infer<typeof SessionSchema>;
 
@@ -35,7 +34,7 @@ export const issueSession = async (session: Session, ttl: string): Promise<{
   expiresIn: number;
 }> => {
   const expiresIn = Math.floor(parseDuration(ttl) / 1000);
-  const accessToken = await new SignJWT({ ...session })
+  const accessToken = await new SignJWT(SessionSchema.parse(session))
     .setProtectedHeader({ alg: 'HS256' })
     .setIssuedAt()
     .setExpirationTime(`${expiresIn}s`)
@@ -56,3 +55,8 @@ export const readSession = async (token: string): Promise<Session | null> => {
 
 export const canAccessShoot = (session: Session, shootId: string): boolean =>
   session.role === 'photographer' || session.shootIds.includes(shootId);
+
+export const ownsShoot = (session: Session, shoot: { id: string; studioId: string }): boolean =>
+  session.role === 'photographer'
+    ? !!session.studioId && session.studioId === shoot.studioId
+    : session.shootIds.includes(shoot.id);

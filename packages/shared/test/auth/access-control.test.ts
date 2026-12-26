@@ -1,9 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { SignJWT } from 'jose';
 import Fastify, { type FastifyInstance } from 'fastify';
-import { canAccessShoot, enforceAccess, issueSession, readSession, type Session } from '../../src/auth';
+import { canAccessShoot, ownsShoot, enforceAccess, issueSession, readSession, type Session } from '../../src/auth';
 
 const client: Session = { email: 'emma@example.com', role: 'client', shootIds: ['shoot-1'] };
-const photographer: Session = { email: 'studio@example.com', role: 'photographer', shootIds: [] };
+const photographer: Session = { email: 'studio@example.com', role: 'photographer', studioId: 'a', shootIds: [] };
 
 afterEach(() => {
   vi.unstubAllEnvs();
@@ -11,6 +12,23 @@ afterEach(() => {
 });
 
 describe('session', () => {
+  it('refuses to issue or read a photographer session without a studio', async () => {
+    vi.stubEnv('JWT_SECRET', 'test-secret');
+    const legacy = { ...photographer, studioId: undefined };
+    await expect(issueSession(legacy, '15m')).rejects.toThrow();
+    const token = await new SignJWT(legacy).setProtectedHeader({ alg: 'HS256' })
+      .sign(new TextEncoder().encode('test-secret'));
+    expect(await readSession(token)).toBeNull();
+  });
+
+  it('checks studio membership for photographers and shoot membership for clients', () => {
+    const shoot = { id: 'shoot-1', studioId: 'b' };
+    expect(ownsShoot(photographer, shoot)).toBe(false);
+    expect(ownsShoot(photographer, { ...shoot, studioId: 'a' })).toBe(true);
+    expect(ownsShoot(client, shoot)).toBe(true);
+    expect(ownsShoot(client, { ...shoot, id: 'other' })).toBe(false);
+  });
+
   it('survives a round trip', async () => {
     const { accessToken, expiresIn } = await issueSession(client, '15m');
     expect(expiresIn).toBe(900);
