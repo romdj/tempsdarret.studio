@@ -10,12 +10,14 @@ export interface CreateShootDto {
   photographerId: string;
   scheduledDate?: string;
   location?: string;
+  language?: 'fr' | 'en';
 }
 
 export interface UpdateShootDto {
   title?: string;
   scheduledDate?: string;
   location?: string;
+  language?: 'fr' | 'en';
   status?: 'planned' | 'in_progress' | 'completed' | 'delivered' | 'archived';
 }
 
@@ -27,6 +29,7 @@ export interface ShootResponseDto {
   photographerId: string;
   scheduledDate?: string;
   location?: string;
+  language: 'fr' | 'en';
   status: 'planned' | 'in_progress' | 'completed' | 'delivered' | 'archived';
   createdAt: string;
   updatedAt: string;

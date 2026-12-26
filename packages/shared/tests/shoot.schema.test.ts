@@ -32,7 +32,8 @@ describe('Shoot Schemas', () => {
       clientEmail: 'client@example.com',
       photographerId: 'photographer_123',
       scheduledDate: new Date('2024-06-15T14:00:00Z'),
-      location: 'Central Park'
+      location: 'Central Park',
+      language: 'en'
     };
 
     it('should validate complete shoot data', () => {
@@ -40,7 +41,7 @@ describe('Shoot Schemas', () => {
       expect(result).toEqual(validShootData);
     });
 
-    it('should validate shoot data without optional fields', () => {
+    it('should validate shoot data without optional fields, in French by default', () => {
       const minimalData = {
         title: 'Portrait Session',
         clientEmail: 'client@example.com',
@@ -48,7 +49,7 @@ describe('Shoot Schemas', () => {
       };
 
       const result = CreateShootRequestSchema.parse(minimalData);
-      expect(result).toEqual(minimalData);
+      expect(result).toEqual({ ...minimalData, language: 'fr' });
     });
 
     it('should reject invalid email formats', () => {
@@ -64,6 +65,10 @@ describe('Shoot Schemas', () => {
         const data = { ...validShootData, clientEmail: email };
         expect(() => CreateShootRequestSchema.parse(data)).toThrow(ZodError);
       });
+    });
+
+    it('should reject a language no email is written in', () => {
+      expect(() => CreateShootRequestSchema.parse({ ...validShootData, language: 'de' })).toThrow(ZodError);
     });
 
     it('should reject invalid title lengths', () => {
@@ -197,6 +202,7 @@ describe('Shoot Schemas', () => {
       photographerId: 'photographer_123',
       scheduledDate: new Date('2024-06-15T14:00:00Z'),
       location: 'Central Park',
+      language: 'fr' as const,
       status: 'planned' as const,
       createdAt: new Date('2024-01-10T10:00:00Z'),
       updatedAt: new Date('2024-01-10T10:00:00Z')
@@ -213,6 +219,7 @@ describe('Shoot Schemas', () => {
         title: 'Portrait Session',
         clientEmail: 'client@example.com',
         photographerId: 'photographer_456',
+        language: 'fr' as const,
         status: 'planned' as const,
         createdAt: new Date('2024-01-10T10:00:00Z'),
         updatedAt: new Date('2024-01-10T10:00:00Z')

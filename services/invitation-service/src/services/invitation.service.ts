@@ -17,6 +17,7 @@ interface EnrichedUserEvent {
   email: string;
   shootId?: string;
   shootTitle?: string;
+  language?: string;
   eventDate?: string;
   eventLocation?: string;
   photographerName?: string;
@@ -29,6 +30,7 @@ const enrichedUserEventShape = {
   email: z.string(),
   shootId: z.string().optional(),
   shootTitle: z.string().optional(),
+  language: z.string().optional(),
   eventDate: z.string().optional(),
   eventLocation: z.string().optional(),
   photographerName: z.string().optional(),
@@ -55,7 +57,8 @@ export type UserVerifiedEvent = z.infer<typeof userVerifiedEventSchema>;
 export const shootCreatedEventSchema = z.object({
   eventType: z.literal('shoot.created'),
   shootId: z.string().min(1),
-  title: z.string().optional()
+  title: z.string().optional(),
+  language: z.string().optional()
 });
 
 export const shootDeliveredEventSchema = shootCreatedEventSchema.extend({
@@ -68,8 +71,8 @@ export type ShootDeliveredEvent = z.infer<typeof shootDeliveredEventSchema>;
 
 type InvitationContext = Omit<EnrichedUserEvent, 'email' | 'shootId'>;
 
-// The email needs something to call a shoot whose title is unknown
-const UNTITLED_SHOOT = 'your shoot';
+// What the email calls a shoot whose title is unknown, in any language
+const UNTITLED_SHOOT = 'Temps d’Arrêt';
 
 export class InvitationService {
   private readonly minter: MagicLinkMinter;
@@ -115,6 +118,7 @@ export class InvitationService {
       shootId: event.shootId,
       clientEmail: email,
       eventName: event.title,
+      language: event.language,
       totalPhotoCount: event.totalPhotos,
       galleryUrl: url,
       expirationDate: expiresAt.toISOString(),
@@ -127,7 +131,7 @@ export class InvitationService {
     if (!shoot) {
       return null;
     }
-    return this.invite(request.clientEmail, shoot.shootId, { shootTitle: shoot.title });
+    return this.invite(request.clientEmail, shoot.shootId, { shootTitle: shoot.title, language: shoot.language });
   }
 
   // Publishes everything the notification service needs to write the email.
@@ -149,6 +153,7 @@ export class InvitationService {
       invitationId: invitation.id,
       shootId: invitation.shootId,
       clientEmail: invitation.clientEmail,
+      language: context.language,
       shootDetails: {
         eventName: context.shootTitle ?? UNTITLED_SHOOT,
         eventDate: context.eventDate,

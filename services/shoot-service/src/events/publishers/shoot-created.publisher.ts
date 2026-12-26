@@ -18,6 +18,7 @@ export class ShootCreatedPublisher {
         clientEmail: shoot.clientEmail,
         photographerId: shoot.photographerId,
         title: shoot.title,
+        language: shoot.language,
         status: 'planned',
         createdAt: shoot.createdAt.toISOString(),
         ...(shoot.scheduledDate

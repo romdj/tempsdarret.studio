@@ -6,6 +6,7 @@ import {
   MagicLinkValidationRequest
 } from '../shared/contracts/invites.dto';
 import { appConfig } from '../config/app.config';
+import { findShoot } from '../persistence/shoots';
 import { InvitationRepository } from '../persistence/invitation.repository';
 import { MagicLinkRepository } from '../persistence/magic-link.repository';
 import { EventPublisher } from '../shared/messaging/event-publisher';
@@ -57,7 +58,11 @@ export class MagicLinkService {
     await this.eventPublisher.publish('magic-links', {
       eventType: 'magic.link.requested',
       email,
-      ...(latest && { shootId: latest.shootId, shootTitle: latest.shootTitle }),
+      ...(latest && {
+        shootId: latest.shootId,
+        shootTitle: latest.shootTitle,
+        language: (await findShoot(latest.shootId))?.language
+      }),
       magicLinkUrl: url,
       expirationDate: expiresAt.toISOString(),
       timestamp: new Date().toISOString()

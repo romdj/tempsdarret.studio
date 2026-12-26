@@ -5,6 +5,7 @@
 export interface ShootContext {
   shootId?: string;
   shootTitle?: string;
+  language?: string;
   eventDate?: string;
   eventLocation?: string;
   photographerName?: string;
@@ -50,6 +51,7 @@ export interface ShootCreatedEvent {
   title?: string;
   scheduledDate?: string;
   location?: string;
+  language?: string;
 }
 
 export type UserEvent = 

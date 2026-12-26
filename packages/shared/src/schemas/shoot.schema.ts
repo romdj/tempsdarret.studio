@@ -4,6 +4,10 @@ import { TimestampsSchema, ShootIdSchema, EmailSchema } from './base.schema.js';
 // Maps directly to our TypeSpec ShootStatus enum
 export const ShootStatusSchema = z.enum(['planned', 'in_progress', 'completed', 'delivered', 'archived']);
 
+// The language of every email about a shoot. French is also what the website falls back to.
+export const LanguageSchema = z.enum(['fr', 'en']);
+export type Language = z.infer<typeof LanguageSchema>;
+
 // Maps to our TypeSpec Shoot model
 export const ShootSchema = z.object({
   id: ShootIdSchema,
@@ -12,6 +16,7 @@ export const ShootSchema = z.object({
   photographerId: z.string(),
   scheduledDate: z.coerce.date().optional(),
   location: z.string().max(500).optional(),
+  language: LanguageSchema,
   status: ShootStatusSchema
 }).merge(TimestampsSchema);
 
@@ -21,7 +26,8 @@ export const CreateShootRequestSchema = z.object({
   clientEmail: EmailSchema,
   photographerId: z.string(),
   scheduledDate: z.coerce.date().optional(),
-  location: z.string().max(500).optional()
+  location: z.string().max(500).optional(),
+  language: LanguageSchema.default('fr')
 });
 
 // Maps to TypeSpec UpdateShootRequest
@@ -29,6 +35,7 @@ export const UpdateShootRequestSchema = z.object({
   title: z.string().min(1).max(100).optional(),
   scheduledDate: z.coerce.date().optional(),
   location: z.string().max(500).optional(),
+  language: LanguageSchema.optional(),
   status: ShootStatusSchema.optional()
 });
 

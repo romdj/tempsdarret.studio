@@ -63,6 +63,7 @@ export interface ArchiveCreatedData {
 export interface ArchiveReadyData {
   requestedBy: string[];
   shootTitle?: string;
+  language?: string;
   archiveId: string;
   shootId: string;
   finalSize: number;

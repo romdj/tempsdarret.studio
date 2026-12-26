@@ -21,6 +21,7 @@ export interface ShootCreatedData {
   photographerId: string;
   scheduledDate?: string;
   location?: string;
+  language?: 'fr' | 'en';
   status: 'planned';
   createdAt: string;
 }
@@ -30,6 +31,7 @@ export interface ShootUpdatedData {
   title?: string;
   scheduledDate?: string;
   location?: string;
+  language?: 'fr' | 'en';
   status?: 'planned' | 'in_progress' | 'completed' | 'delivered' | 'cancelled';
   updatedAt: string;
 }

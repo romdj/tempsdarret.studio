@@ -45,6 +45,9 @@ model Shoot {
   @doc("Shoot location")
   @maxLength(500)
   location?: string;
+
+  @doc("Language of the emails about this shoot, French when absent")
+  language?: "fr" | "en";
   
   @doc("Current shoot status")
   status: ShootStatus;
@@ -72,6 +75,9 @@ model CreateShootRequest {
   @doc("Shoot location")
   @maxLength(500)
   location?: string;
+
+  @doc("Language of the emails about this shoot, French when absent")
+  language?: "fr" | "en";
 }
 
 @doc("Update shoot request")
@@ -87,6 +93,9 @@ model UpdateShootRequest {
   @doc("Shoot location")
   @maxLength(500)
   location?: string;
+
+  @doc("Language of the emails about this shoot, French when absent")
+  language?: "fr" | "en";
   
   @doc("Shoot status")
   status?: ShootStatus;

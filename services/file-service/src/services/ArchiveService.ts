@@ -11,7 +11,7 @@ import fs from 'fs/promises';
 import path from 'path';
 import { Model } from 'mongoose';
 import { writeZip } from './zip.js';
-import { shootTitle } from '../persistence/shoots.js';
+import { shootLanguage, shootTitle } from '../persistence/shoots.js';
 import { FileService } from './FileService.js';
 import { EventEmitter } from './EventEmitter.js';
 import {
@@ -262,7 +262,8 @@ export class ArchiveService {
     if (!ready?.requestedBy.length) {return;}
     await this.eventEmitter.emitArchiveReady({
       archiveId, shootId: ready.shootId, requestedBy: ready.requestedBy,
-      shootTitle: await shootTitle(ready.shootId), finalSize: size,
+      shootTitle: await shootTitle(ready.shootId), language: await shootLanguage(ready.shootId),
+      finalSize: size,
       downloadUrl: ready.downloadUrl, expiresAt: expiresAt.toISOString(), readyAt: readyAt.toISOString()
     });
   }

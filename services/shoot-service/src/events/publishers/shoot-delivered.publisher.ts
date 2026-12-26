@@ -17,6 +17,7 @@ export class ShootDeliveredPublisher {
       data: {
         shootId: shoot.id,
         title: shoot.title,
+        language: shoot.language,
         clientEmail: shoot.clientEmail,
         totalPhotos,
         deliveredAt: now

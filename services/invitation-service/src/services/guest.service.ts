@@ -1,5 +1,6 @@
 import { EventPublisher } from '../shared/messaging/event-publisher';
 import { Guest, Invitation } from '../shared/contracts/invites.dto';
+import { findShoot } from '../persistence/shoots';
 import { InvitationRepository } from '../persistence/invitation.repository';
 import { MagicLinkRepository } from '../persistence/magic-link.repository';
 import { MagicLinkMinter, MAX_LINKS_PER_MINUTE } from './magic-link-minter';
@@ -62,6 +63,7 @@ export class GuestService {
       invitationId: invitation.id,
       shootId,
       shootTitle,
+      language: (await findShoot(shootId))?.language,
       guestEmail: email,
       invitedBy,
       magicLinkUrl: url,

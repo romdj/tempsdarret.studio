@@ -45,6 +45,11 @@ const shootSchema = new Schema<IShootDocument>({
     maxlength: 500,
     default: null
   },
+  language: {
+    type: String,
+    enum: ['fr', 'en'],
+    default: 'fr'
+  },
   status: {
     type: String,
     enum: ['planned', 'in_progress', 'completed', 'delivered', 'archived'] as ShootStatus[],

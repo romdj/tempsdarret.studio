@@ -17,7 +17,8 @@ export const shootCreatedEventSchema = z.object({
   photographerId: z.string(),
   title: z.string().optional(),
   scheduledDate: z.string().optional(),
-  location: z.string().optional()
+  location: z.string().optional(),
+  language: z.string().optional()
 });
 export type ShootCreatedEvent = z.infer<typeof shootCreatedEventSchema>;
 
@@ -164,6 +165,7 @@ export class UserService {
     const shootContext = {
       shootId: event.shootId,
       shootTitle: event.title,
+      language: event.language,
       eventDate: event.scheduledDate,
       eventLocation: event.location,
       photographerName: photographer?.name,

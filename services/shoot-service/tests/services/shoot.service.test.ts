@@ -38,7 +38,8 @@ describe('ShootService', () => {
         clientEmail: 'client@example.com',
         photographerId: 'photographer_123',
         scheduledDate: new Date('2024-06-15T14:00:00Z'),
-        location: 'Central Park'
+        location: 'Central Park',
+        language: 'fr'
       };
 
       const mockSavedShoot = {
