@@ -30,6 +30,13 @@ Our photography platform consists of multiple microservices, frontend applicatio
 
 We will **containerize all services** using Docker with multi-stage builds optimized for our TypeScript stack, implementing container-first development workflows and production deployment strategies.
 
+### Update, 2026-12-26: one shared Dockerfile
+
+The six backend services start the same way and share the monorepo's packages, so
+the root `Dockerfile` builds any of them: `docker build --build-arg SERVICE=user-service .`
+It uses Node 24 Alpine, production dependencies only, and a non-root user. The
+per-service Dockerfiles below are examples from before this was built.
+
 ## Rationale
 
 ### Photography-Specific Container Requirements

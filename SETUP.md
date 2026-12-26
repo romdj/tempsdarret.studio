@@ -22,6 +22,9 @@ Frontend (5173) → Kong Gateway (8000) → Microservices (internal)
 
 **Key Point**: Microservices are **NOT** exposed externally. All traffic goes through Kong Gateway.
 
+All six services are built from the `Dockerfile` in the root of the repository. The
+website has none yet: run it with `npm run dev` in `frontend/`.
+
 ## Prerequisites
 
 - **Docker Desktop** (or Docker Engine + Docker Compose)

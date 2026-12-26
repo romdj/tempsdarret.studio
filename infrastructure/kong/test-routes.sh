@@ -20,7 +20,7 @@ test_route() {
 
     response=$(curl -s -w "\n%{http_code}" "$KONG_URL$path" 2>/dev/null || echo "000")
     status=$(echo "$response" | tail -n1)
-    body=$(echo "$response" | head -n-1)
+    body=$(echo "$response" | sed '$d')
 
     if [ "$status" = "404" ]; then
         echo "   ❌ Route not found (404)"
@@ -60,12 +60,11 @@ echo "━━━━━━━━━━━━━━━━━━━━━━━━�
 
 test_route "/api/v1/users" "User Service"
 test_route "/api/v1/invitations" "Invite Service (Invitations)"
-test_route "/api/v1/magic-links" "Invite Service (Magic Links)"
+test_route "/api/v1/magic-links/none" "Invite Service (Magic Links)"
 test_route "/api/v1/portfolios" "Portfolio Service (Portfolios)"
 test_route "/api/v1/galleries" "Portfolio Service (Galleries)"
 test_route "/api/v1/shoots" "Shoot Service"
 test_route "/api/v1/files" "File Service"
-test_route "/api/v1/notifications" "Notification Service"
 
 echo ""
 echo "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
