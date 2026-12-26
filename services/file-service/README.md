@@ -150,7 +150,7 @@ Response Headers:
 PORT=3003
 
 # Database
-MONGO_URL=mongodb://localhost:27017/file-service
+MONGODB_URI=mongodb://localhost:27017/file-service
 
 # Storage (ADR-027)
 STORAGE_BASE_PATH=/data/files
@@ -159,8 +159,6 @@ LARGE_FILE_THRESHOLD=26214400        # 25MB
 CHUNK_TTL_HOURS=24
 
 # Processing
-THUMBNAIL_SIZE=300
-THUMBNAIL_QUALITY=85
 ENABLE_METADATA_EXTRACTION=true
 MAX_PROCESSING_TIME_MS=30000
 
@@ -234,7 +232,7 @@ Uses `@tempsdarret/events` shared library for type-safe event handling.
 docker build -t file-service .
 docker run -p 3003:3003 \
   -v /host/data:/data \
-  -e MONGO_URL=mongodb://mongo:27017/file-service \
+  -e MONGODB_URI=mongodb://mongo:27017/file-service \
   file-service
 ```
 

@@ -13,7 +13,9 @@ import {
   PaginatedResponse,
   ApiError,
   FileModel,
-  ArchiveModel
+  ArchiveModel,
+  Resolution,
+  VARIANT_RESOLUTIONS
 } from '../shared/contracts/files.api.js';
 
 export interface FileUploadMultipart {
@@ -25,6 +27,9 @@ export interface FileUploadMultipart {
   shootId: string;
   tags?: string[];
 }
+
+const isResolution = (value: string): value is Resolution =>
+  value === 'original' || VARIANT_RESOLUTIONS.some((resolution) => resolution === value);
 
 export class FileHandlers {
   constructor(
@@ -147,11 +152,19 @@ export class FileHandlers {
    * sets appropriate headers for download progress tracking, and streams the file data.
    */
   async downloadFile(
-    request: FastifyRequest<{ Params: { fileId: string } }>,
+    request: FastifyRequest<{ Params: { fileId: string }; Querystring: { resolution?: string } }>,
     reply: FastifyReply
   ): Promise<void> {
     try {
       const { fileId } = request.params;
+      const resolution = request.query.resolution ?? 'original';
+      if (!isResolution(resolution)) {
+        reply.code(400).send({
+          success: false,
+          error: { code: 'INVALID_RESOLUTION', message: 'Unknown photo size' },
+        });
+        return;
+      }
       const file = await this.fileService.getFileById(fileId);
 
       if (!file) {
@@ -166,7 +179,9 @@ export class FileHandlers {
       }
 
       // Get file stats for Content-Length (critical per ADR-026)
-      const stats = await this.fileService.getFileStats(file.storagePath);
+      const stats = await this.fileService.getFileStats(
+        this.fileService.getStoragePath(file, resolution)
+      );
       if (!stats.exists) {
         reply.code(404).send({
           success: false,
@@ -198,7 +213,8 @@ export class FileHandlers {
       }
 
       // Set required headers per ADR-026
-      reply.header('Content-Type', file.mimeType || 'application/octet-stream');
+      const isOriginal = resolution === 'original';
+      reply.header('Content-Type', isOriginal ? file.mimeType || 'application/octet-stream' : 'image/jpeg');
       reply.header('Content-Disposition', `attachment; filename="${file.filename}"`);
       reply.header('Accept-Ranges', 'bytes'); // Enable resume capability
       reply.header('Cache-Control', 'private, max-age=0'); // Prevent caching large files
@@ -206,7 +222,7 @@ export class FileHandlers {
       reply.code(statusCode);
 
       // Create appropriate stream based on file size
-      const stream = await this.fileService.createDownloadStream(fileId, { start, end });
+      const stream = await this.fileService.createDownloadStream(fileId, { start, end }, resolution);
       // Awaiting the reply keeps Fastify from ending the response before the
       // stream has been sent.
       await reply.send(stream);

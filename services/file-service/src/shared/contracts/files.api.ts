@@ -9,6 +9,11 @@ export type FileType = 'jpeg' | 'png' | 'raw' | 'video' | 'sidecar' | 'config';
 // Processing status enumeration
 export type ProcessingStatus = 'pending' | 'processing' | 'completed' | 'failed';
 
+// Image resolutions: the untouched original plus the web sizes made from it
+export const VARIANT_RESOLUTIONS = ['high', 'medium', 'thumb'] as const;
+export type VariantResolution = typeof VARIANT_RESOLUTIONS[number];
+export type Resolution = 'original' | VariantResolution;
+
 // Archive type enumeration
 export type ArchiveType = 'jpeg' | 'raw' | 'complete';
 

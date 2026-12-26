@@ -37,6 +37,23 @@ export interface ArchiveConfig {
   compressionLevel: number;
 }
 
+/**
+ * Number repeated filenames (photo.jpg, photo-2.jpg): cameras restart their
+ * counters, and unzipping would silently overwrite the earlier photo.
+ */
+function uniqueNames(filenames: string[]): string[] {
+  const taken = new Set<string>();
+  return filenames.map((filename) => {
+    const { name, ext } = path.parse(filename);
+    let candidate = `${name}${ext}`;
+    for (let n = 2; taken.has(candidate.toLowerCase()); n++) {
+      candidate = `${name}-${n}${ext}`;
+    }
+    taken.add(candidate.toLowerCase());
+    return candidate;
+  });
+}
+
 export class ArchiveService {
   constructor(
     private readonly archiveModel: Model<ArchiveDocument>,
@@ -79,7 +96,7 @@ export class ArchiveService {
       shootId: request.shootId,
       type: request.type,
       size: 0, // Will be updated when archive is completed
-      downloadUrl: `/archives/${archiveId}/download`,
+      downloadUrl: `/files/archives/${archiveId}/download`,
       expiresAt,
       status: 'pending',
     });
@@ -221,7 +238,7 @@ export class ArchiveService {
    */
   private async startArchiveGeneration(
     archiveId: string,
-    files: { storagePath: string; filename: string }[]
+    files: FileModel[]
   ): Promise<void> {
     process.nextTick(async () => {
       try {
@@ -240,20 +257,20 @@ export class ArchiveService {
 
         archive.pipe(output);
 
-        // Add files to archive
-        for (const file of files) {
-          const filePath = path.join('/data/files', file.storagePath);
-          archive.file(filePath, { name: file.filename });
-        }
-
-        await archive.finalize();
-
-        // Wait for archive to be written
-        await new Promise<void>((resolve, reject) => {
+        // Listen before finalizing: the ZIP can close before finalize() returns
+        const written = new Promise<void>((resolve, reject) => {
           output.on('close', () => resolve());
           output.on('error', reject);
           archive.on('error', reject);
+          archive.on('warning', reject); // e.g. a photo missing from storage
         });
+
+        const names = uniqueNames(files.map(({ filename }) => filename));
+        files.forEach((file, index) => {
+          archive.file(this.fileService.resolveOriginalPath(file), { name: names[index] });
+        });
+
+        await Promise.all([archive.finalize(), written]);
 
         // Get final archive size
         const stats = await fs.stat(archivePath);
@@ -295,16 +312,7 @@ export class ArchiveService {
    * Get archive file path
    */
   private getArchivePath(archiveId: string): string {
-    const date = new Date();
-    const year = date.getFullYear();
-    const month = String(date.getMonth() + 1).padStart(2, '0');
-    
-    return path.join(
-      this.config.basePath,
-      'archives',
-      String(year),
-      month,
-      `${archiveId}.zip`
-    );
+    // Must not depend on today's date: archives outlive the month they are made in
+    return path.join(this.config.basePath, 'archives', `${archiveId}.zip`);
   }
 }

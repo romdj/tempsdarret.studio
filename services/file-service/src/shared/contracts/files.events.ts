@@ -27,6 +27,7 @@ export interface FileUploadedData {
 
 export interface FileProcessedData {
   fileId: string;
+  shootId: string;
   processingStatus: 'pending' | 'processing' | 'completed' | 'failed';
   processingDetails?: {
     thumbnailGenerated?: boolean;

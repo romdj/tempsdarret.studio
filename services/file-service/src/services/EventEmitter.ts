@@ -11,23 +11,14 @@ import {
   ArchiveReadyData,
   FILE_EVENT_TYPES
 } from '../shared/contracts/files.events.js';
+import type { EventPublisher } from '@tempsdarret/shared/messaging';
 import { generateId } from '../shared/utils/id.js';
 
-// Mock Kafka producer interface - replace with actual implementation
-interface EventProducer {
-  publish(
-    topic: string,
-    key: string,
-    value: Record<string, unknown>,
-    headers?: Record<string, string>
-  ): Promise<void>;
-}
-
 export class EventEmitter {
-  private readonly producer: EventProducer;
+  private readonly producer: EventPublisher;
   private readonly serviceName = 'file-service';
 
-  constructor(producer: EventProducer) {
+  constructor(producer: EventPublisher) {
     this.producer = producer;
   }
 
@@ -44,10 +35,7 @@ export class EventEmitter {
       data,
     };
 
-    await this.producer.publish('files', data.fileId, event, {
-      'event-type': FILE_EVENT_TYPES.UPLOADED,
-      'shoot-id': data.shootId,
-    });
+    await this.producer.publish('files', event, data.fileId);
   }
 
   /**
@@ -63,10 +51,7 @@ export class EventEmitter {
       data,
     };
 
-    await this.producer.publish('files', data.fileId, event, {
-      'event-type': FILE_EVENT_TYPES.PROCESSED,
-      'processing-status': data.processingStatus,
-    });
+    await this.producer.publish('files', event, data.fileId);
   }
 
   /**
@@ -82,10 +67,7 @@ export class EventEmitter {
       data,
     };
 
-    await this.producer.publish('files', data.fileId, event, {
-      'event-type': FILE_EVENT_TYPES.DELETED,
-      'shoot-id': data.shootId,
-    });
+    await this.producer.publish('files', event, data.fileId);
   }
 
   /**
@@ -101,11 +83,7 @@ export class EventEmitter {
       data,
     };
 
-    await this.producer.publish('archives', data.archiveId, event, {
-      'event-type': FILE_EVENT_TYPES.ARCHIVE_CREATED,
-      'shoot-id': data.shootId,
-      'archive-type': data.archiveType,
-    });
+    await this.producer.publish('archives', event, data.archiveId);
   }
 
   /**
@@ -121,9 +99,6 @@ export class EventEmitter {
       data,
     };
 
-    await this.producer.publish('archives', data.archiveId, event, {
-      'event-type': FILE_EVENT_TYPES.ARCHIVE_READY,
-      'shoot-id': data.shootId,
-    });
+    await this.producer.publish('archives', event, data.archiveId);
   }
 }
