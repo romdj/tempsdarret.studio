@@ -1,4 +1,4 @@
-[![CI/CD Pipeline](https://github.com/romdj/tempsdarret.studio/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/romdj/tempsdarret.studio/actions/workflows/ci.yml)
+[![Checks](https://github.com/romdj/tempsdarret.studio/actions/workflows/ci.yml/badge.svg?event=pull_request)](https://github.com/romdj/tempsdarret.studio/actions/workflows/ci.yml)
 
 # Temps D'arrêt Studio - Photography Platform
 
