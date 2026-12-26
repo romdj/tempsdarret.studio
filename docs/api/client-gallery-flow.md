@@ -58,8 +58,16 @@ in shooting order. `width` and `height` are those of the largest web version. `v
 `photographer`, `client` or `guest`.
 
 Until a shoot is delivered, its gallery and files answer the client as if they did
-not exist. RAW files have no web version, so they are not in the gallery, but they
-are in `raw` and `complete` ZIPs. Sidecars and Photoshop files never reach clients.
+not exist. Sidecars and Photoshop files never reach clients.
+
+A RAW photo gets web versions from its largest usable embedded JPEG if the long
+side is at least 1000 pixels. Without one, the RAW stays out of the gallery.
+RAW originals remain in `raw` and `complete` ZIPs.
+
+When a shoot contains `DSC_1.NEF` and `dsc_1.JPG`, only the JPEG appears.
+Any non-RAW photo with the same name before the last extension hides the RAW,
+ignoring case. Deleting the JPEG reveals the RAW again if it has web versions.
+Favourites and the delivery email count follow the same rule.
 
 ## Family and friends (scenario 3)
 
@@ -77,5 +85,6 @@ shoot), `TOO_MANY_EMAILS` (429, 3 a minute per address), `SHOOT_NOT_FOUND` (404)
 A guest signs in with the same kind of link as a client. They can open
 `GET /shoots/:id/gallery`, without the client's favourites (`isFavourite` is
 absent), and `GET /files/:photoId/download` with `resolution=thumb|medium|high`.
-They get no originals, RAW files or ZIPs, and cannot choose favourites. The same
-person can be the client of one shoot and a guest of another.
+This includes web versions of RAW photos. Guests cannot get originals or ZIPs
+or choose favourites. The same person can be the client of one shoot and a guest
+of another.

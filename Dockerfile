@@ -19,6 +19,7 @@ RUN --mount=type=cache,id=pnpm,target=/pnpm-store \
 
 FROM node:24-alpine
 ARG SERVICE
+RUN if [ "$SERVICE" = "file-service" ]; then apk add --no-cache perl; fi
 ENV NODE_ENV=production
 WORKDIR /app/services/${SERVICE}
 COPY --from=build /app /app

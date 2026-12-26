@@ -155,6 +155,7 @@ export async function buildApp(eventPublisher: EventPublisher = noopPublisher): 
   const stopArchives = await services.archiveService.startProcessing();
   app.addHook('preClose', async () => {
     await Promise.all([stopArchives(), stopProcessing()]);
+    await services.processingService.close();
   });
   return { app, services };
 }

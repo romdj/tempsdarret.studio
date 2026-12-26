@@ -1,5 +1,8 @@
 import { describe, it, expect, beforeAll, afterAll, beforeEach } from 'vitest';
 import type { FastifyInstance } from 'fastify';
+import fs from 'node:fs/promises';
+import path from 'node:path';
+import sharp from 'sharp';
 import mongoose from 'mongoose';
 import { guestEventHandlers } from '../../src/persistence/guests.js';
 import { shootEventHandlers } from '../../src/persistence/shoots.js';
@@ -97,6 +100,26 @@ describe('File access', () => {
       method: 'POST', url: '/files/archives', headers, payload: { shootId: 'shoot-1', type: 'jpeg' }
     });
     expect(zip.statusCode).toBe(403);
+  });
+
+  it('lets guests download a RAW web size but never the RAW original', async () => {
+    await mongoose.model('File').updateOne({ _id: 'mine' }, {
+      filename: 'mine.nef', type: 'raw', storagePath: 'mine.nef'
+    });
+    const root = process.env.STORAGE_BASE_PATH!;
+    await fs.writeFile(path.join(root, 'mine.nef'), 'original');
+    const folder = path.join(root, 'variants', 'mine');
+    await fs.mkdir(folder, { recursive: true });
+    await sharp({ create: { width: 10, height: 10, channels: 3, background: 'red' } })
+      .jpeg().toFile(path.join(folder, 'high.jpg'));
+    await guestEventHandlers['guest.invited']({ shootId: 'shoot-1', guestEmail: 'aunt@example.com' });
+    const headers = await authHeaders({ email: 'aunt@example.com', role: 'client', shootIds: [] });
+    const get = (query: string) => app.inject({ url: '/files/mine/download' + query, headers });
+    const web = await get('?resolution=high');
+    expect(web.statusCode).toBe(200);
+    expect(web.rawPayload).toEqual(await fs.readFile(path.join(folder, 'high.jpg')));
+    expect((await get('')).statusCode).toBe(404);
+    expect((await get('?resolution=original')).statusCode).toBe(404);
   });
 
   it('does not let a client delete photos', async () => {

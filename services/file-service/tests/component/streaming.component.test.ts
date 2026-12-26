@@ -6,6 +6,7 @@ import { request } from 'node:http';
 import { PassThrough } from 'node:stream';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
+import { ExifTool } from 'exiftool-vendored';
 import mongoose from 'mongoose';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { buildApp } from '../../src/main.js';
@@ -48,6 +49,19 @@ async function upload(contents: string[], late?: string) {
     payload: Buffer.from(await encoded.arrayBuffer())
   });
 }
+
+it('ends the RAW reader when the app closes', async () => {
+  const read = vi.spyOn(ExifTool.prototype, 'read');
+  try {
+    await upload(['abc']);
+    await vi.waitFor(() => expect(read).toHaveBeenCalled());
+    await server.app.close();
+    expect(read.mock.contexts[0].ended).toBe(true);
+    expect(read.mock.contexts[0].pids).toEqual([]);
+  } finally {
+    read.mockRestore();
+  }
+});
 
 it('stores every file with its byte count and tags', async () => {
   const res = await upload(['abc', 'é']);
