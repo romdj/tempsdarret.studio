@@ -7,7 +7,6 @@ import { fileURLToPath } from 'node:url';
 import { FastifyInstance } from 'fastify';
 import { Kafka } from 'kafkajs';
 import mongoose from 'mongoose';
-import { z } from 'zod';
 import { KafkaConsumer, KafkaEventPublisher, type EventPublisher } from '@tempsdarret/shared/messaging';
 import { config } from './config/index.js';
 import { createServer } from './server.js';
@@ -15,7 +14,7 @@ import { FileHandlers, FileUploadMultipart } from './handlers/FileHandlers.js';
 import { parseMultipartBody } from './handlers/multipart-body.js';
 import type { CreateArchiveRequest, FileQuery } from './shared/contracts/files.api.js';
 import { guestEventHandlers } from './persistence/guests.js';
-import { markDelivered } from './persistence/delivered-shoots.js';
+import { shootEventHandlers } from './persistence/shoots.js';
 import { FileService } from './services/FileService.js';
 import { StorageService } from './services/StorageService.js';
 import { ProcessingService } from './services/ProcessingService.js';
@@ -193,8 +192,7 @@ async function main(): Promise<void> {
 
     const consumer = new KafkaConsumer(kafka, 'file-service', {
       ...guestEventHandlers,
-      'shoot.delivered': async (event) =>
-        markDelivered(z.object({ shootId: z.string() }).parse(event).shootId)
+      ...shootEventHandlers
     });
     await consumer.start(['shoots', 'invitations']);
 

@@ -10,6 +10,10 @@ import { FileService } from '../../src/services/FileService.js';
 import { ArchiveService } from '../../src/services/ArchiveService.js';
 import { FileModel } from '../../src/shared/contracts/files.api.js';
 
+vi.mock('../../src/persistence/shoots.js', () => ({
+  shootExists: async (shootId: string) => shootId === 'shoot123'
+}));
+
 // Mock services
 const mockFileService = {
   uploadFile: vi.fn(),
@@ -294,6 +298,18 @@ describe('FileHandlers', () => {
   });
 
   describe('uploadFile', () => {
+    it('rejects an unknown shoot before calling storage', async () => {
+      const request = createMockRequest({}, {}, {
+        shootId: 'missing', file: { data: Buffer.from('test'), filename: 'photo.jpg', mimetype: 'image/jpeg' }
+      });
+      const reply = createMockReply();
+      const result = await fileHandlers.uploadFile(request as any, reply as any);
+
+      expect(reply.code).toHaveBeenCalledWith(404);
+      expect(result).toMatchObject({ success: false, error: { code: 'SHOOT_NOT_FOUND' } });
+      expect(mockFileService.uploadFile).not.toHaveBeenCalled();
+    });
+
     it('should handle file upload successfully', async () => {
       const mockUploadData = {
         file: {

@@ -6,7 +6,7 @@
 import { FastifyRequest, FastifyReply } from 'fastify';
 import { canAccessShoot, sessionOf, type Session } from '@tempsdarret/shared/auth';
 import { isGuest } from '../persistence/guests.js';
-import { isDelivered } from '../persistence/delivered-shoots.js';
+import { isDelivered, shootExists } from '../persistence/shoots.js';
 import { FileService } from '../services/FileService.js';
 import { ArchiveService } from '../services/ArchiveService.js';
 import {
@@ -33,6 +33,11 @@ export interface FileUploadMultipart {
 
 const isResolution = (value: string): value is Resolution =>
   value === 'original' || VARIANT_RESOLUTIONS.some((resolution) => resolution === value);
+
+const shootNotFound = (reply: FastifyReply): ApiError => {
+  reply.code(404);
+  return { success: false, error: { code: 'SHOOT_NOT_FOUND', message: 'Shoot not found' } };
+};
 
 // Clients see a shoot once it is delivered, not while photos are being sorted
 const canSeeShoot = async (session: Session, shootId: string): Promise<boolean> =>
@@ -81,6 +86,10 @@ export class FileHandlers {
             message: 'File data and filename are required',
           },
         };
+      }
+
+      if (!await shootExists(shootId)) {
+        return shootNotFound(reply);
       }
 
       const fileModel = await this.fileService.uploadFile({
@@ -292,6 +301,10 @@ export class FileHandlers {
     try {
       const { fileId } = request.params;
       const deleted = await this.fileService.deleteFile(fileId);
+      if (!deleted) {
+        reply.code(404);
+        return { success: false, error: { code: 'FILE_NOT_FOUND', message: 'File not found' } };
+      }
 
       return {
         success: true,
@@ -319,6 +332,9 @@ export class FileHandlers {
     try {
       const { shootId, type, fileIds } = request.body;
       const session = sessionOf(request);
+      if (session.role === 'photographer' && !await shootExists(shootId)) {
+        return shootNotFound(reply);
+      }
       if (!await canSeeShoot(session, shootId)) {
         reply.code(403);
         return {

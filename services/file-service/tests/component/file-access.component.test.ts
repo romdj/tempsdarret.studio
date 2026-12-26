@@ -2,7 +2,7 @@ import { describe, it, expect, beforeAll, afterAll, beforeEach } from 'vitest';
 import type { FastifyInstance } from 'fastify';
 import mongoose from 'mongoose';
 import { guestEventHandlers } from '../../src/persistence/guests.js';
-import { markDelivered } from '../../src/persistence/delivered-shoots.js';
+import { shootEventHandlers } from '../../src/persistence/shoots.js';
 import { authHeaders } from '@tempsdarret/shared/auth/testing';
 
 /** What a signed-in client can and cannot reach. */
@@ -18,8 +18,8 @@ describe('File access', () => {
   afterAll(async () => { await app?.close(); });
 
   beforeEach(async () => {
-    await markDelivered('shoot-1');
-    await markDelivered('shoot-2');
+    await shootEventHandlers['shoot.delivered']({ shootId: 'shoot-1' });
+    await shootEventHandlers['shoot.delivered']({ shootId: 'shoot-2' });
     const file = (id: string, shootId: string, extra = {}) => ({
       _id: id, shootId, filename: `${id}.jpg`, type: 'jpeg', size: 1, mimeType: 'image/jpeg',
       storagePath: `${id}.jpg`, processingStatus: 'completed', photographerOnly: false, ...extra
@@ -54,11 +54,18 @@ describe('File access', () => {
   });
 
   it('keeps everything hidden until the shoot is delivered', async () => {
-    await mongoose.model('DeliveredShoot').deleteMany({});
+    await mongoose.model('FileShoot').deleteMany({});
+    await shootEventHandlers['shoot.created']({ shootId: 'shoot-1' });
     expect((await asClient('/files?shootId=shoot-1')).statusCode).toBe(403);
     expect((await asClient('/files/mine/download')).statusCode).toBe(404);
     const archive = await asClient('/files/archives', 'POST', { shootId: 'shoot-1', type: 'jpeg' });
     expect(archive.statusCode).toBe(403);
+  });
+
+  it('keeps a delivered shoot visible after repeated creation events', async () => {
+    await shootEventHandlers['shoot.created']({ shootId: 'shoot-1' });
+    await shootEventHandlers['shoot.created']({ shootId: 'shoot-1' });
+    expect((await asClient('/files?shootId=shoot-1')).statusCode).toBe(200);
   });
 
   it('refuses a list that is not limited to one of their shoots', async () => {

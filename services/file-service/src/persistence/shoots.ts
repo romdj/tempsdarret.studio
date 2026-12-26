@@ -1,0 +1,27 @@
+import { model, Schema } from 'mongoose';
+import { z } from 'zod';
+import type { EventHandler } from '@tempsdarret/shared/messaging';
+
+const Shoot = model('FileShoot', new Schema({
+  _id: { type: String, required: true },
+  isDelivered: { type: Boolean, required: true }
+}, { versionKey: false }));
+
+export const shootExists = async (shootId: string): Promise<boolean> =>
+  typeof shootId === 'string' && await Shoot.exists({ _id: shootId }) !== null;
+
+export const isDelivered = async (shootId: string): Promise<boolean> =>
+  await Shoot.exists({ _id: shootId, isDelivered: true }) !== null;
+
+const shootEvent = z.object({ shootId: z.string().min(1) });
+
+export const shootEventHandlers = {
+  'shoot.created': async (event): Promise<void> => {
+    const { shootId } = shootEvent.parse(event);
+    await Shoot.updateOne({ _id: shootId }, { $setOnInsert: { isDelivered: false } }, { upsert: true });
+  },
+  'shoot.delivered': async (event): Promise<void> => {
+    const { shootId } = shootEvent.parse(event);
+    await Shoot.updateOne({ _id: shootId }, { $set: { isDelivered: true } }, { upsert: true });
+  }
+} satisfies Record<string, EventHandler>;

@@ -1,9 +1,10 @@
 import { signIn } from '@tempsdarret/shared/auth/testing';
-import { describe, it, expect, beforeAll, afterAll, vi } from 'vitest';
-import { mkdtemp, rm } from 'node:fs/promises';
+import { describe, it, expect, beforeAll, beforeEach, afterAll, vi } from 'vitest';
+import { mkdtemp, readdir, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import type { FastifyInstance } from 'fastify';
+import { shootEventHandlers } from '../../src/persistence/shoots.js';
 import sharp from 'sharp';
 
 /** Uploads a real JPEG as multipart form data, the way a browser does. */
@@ -12,17 +13,21 @@ describe('File upload over HTTP', () => {
   let dir: string;
   const events: { topic: string; event: Record<string, unknown> }[] = [];
 
-  const upload = async (jpeg: Buffer, name = 'photo.jpg'): Promise<string> => {
+  const postPhoto = async (shootId: string, jpeg: Buffer, name = 'photo.jpg') => {
     const form = new FormData();
-    form.append('shootId', 'shoot-1');
+    form.append('shootId', shootId);
     form.append('file', new Blob([new Uint8Array(jpeg)], { type: 'image/jpeg' }), name);
     const encoded = new Response(form);
-    const res = await app.inject({
+    return app.inject({
       method: 'POST',
       url: '/files',
       headers: { 'content-type': encoded.headers.get('content-type') ?? '' },
       payload: Buffer.from(await encoded.arrayBuffer())
     });
+  };
+
+  const upload = async (jpeg: Buffer, name?: string): Promise<string> => {
+    const res = await postPhoto('shoot-1', jpeg, name);
     expect(res.json(), res.body).toMatchObject({ success: true, data: { shootId: 'shoot-1' } });
     return res.json().data.id as string;
   };
@@ -54,9 +59,35 @@ describe('File upload over HTTP', () => {
     await signIn(app);
   });
 
+  beforeEach(async () => {
+    await shootEventHandlers['shoot.created']({ shootId: 'shoot-1' });
+  });
+
   afterAll(async () => {
     await app?.close();
     await rm(dir, { recursive: true, force: true });
+  });
+
+  it('refuses an upload before writing to storage for an unknown shoot', async () => {
+    const before = await readdir(dir, { recursive: true });
+    const res = await postPhoto('missing', await jpegOf(40, 30));
+    expect(res.statusCode).toBe(404);
+    expect(res.json().error.code).toBe('SHOOT_NOT_FOUND');
+    expect(await readdir(dir, { recursive: true })).toEqual(before);
+  });
+
+  it('refuses a ZIP of an unknown shoot', async () => {
+    const res = await app.inject({
+      method: 'POST', url: '/files/archives', payload: { shootId: 'missing', type: 'jpeg' }
+    });
+    expect(res.statusCode).toBe(404);
+    expect(res.json().error.code).toBe('SHOOT_NOT_FOUND');
+  });
+
+  it('reports a missing file on delete', async () => {
+    const res = await app.inject({ method: 'DELETE', url: '/files/missing' });
+    expect(res.statusCode).toBe(404);
+    expect(res.json().error.code).toBe('FILE_NOT_FOUND');
   });
 
   it('stores a multipart JPEG and serves the same bytes back', async () => {
