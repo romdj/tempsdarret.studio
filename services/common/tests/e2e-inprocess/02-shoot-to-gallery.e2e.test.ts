@@ -1,0 +1,241 @@
+import { spawn, type ChildProcess } from 'node:child_process';
+import { mkdtemp, rm } from 'node:fs/promises';
+import { createRequire } from 'node:module';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+import { Kafka, type Consumer } from 'kafkajs';
+import mongoose from 'mongoose';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+
+/**
+ * E2E, the main path: from creating a shoot to the client downloading photos.
+ *
+ * Starts all six services with their own `npm start` entrypoint, each with its
+ * own database, on a real Kafka and MongoDB, and uses only their HTTP API. The
+ * links a person would find in their mailbox are read from the events that
+ * trigger the emails (sending itself is a dry run).
+ */
+
+const MONGO_URI = process.env.E2E_MONGO_URI ??
+  'mongodb://admin:admin_password@localhost:27017/tempsdarret-e2e?authSource=admin';
+const KAFKA_BROKERS = process.env.E2E_KAFKA_BROKERS ?? 'localhost:9093';
+const TOPICS = ['shoots', 'users', 'files', 'invitations', 'notifications', 'magic-links', 'portfolio'];
+const STUDIO = 'studio@example.com';
+const RUN = Date.now();
+
+const PORTS = { user: 4102, invitation: 4103, portfolio: 4104, shoot: 4105, file: 4106, notification: 4107 };
+type Service = keyof typeof PORTS;
+
+const SERVICES_DIR = path.resolve(__dirname, '../../..');
+const sharp = createRequire(path.join(SERVICES_DIR, 'file-service/package.json'))('sharp');
+
+type Json = Record<string, any>;
+
+describe('E2E: shoot → email → gallery → favourite → download', () => {
+  const processes: ChildProcess[] = [];
+  const logs: Partial<Record<Service, string>> = {};
+  const events: Json[] = [];
+  let collector: Consumer;
+  let storage: string;
+
+  const databaseFor = (service: Service): string => {
+    const uri = new URL(MONGO_URI);
+    uri.pathname = `/e2e-${RUN}-${service}`;
+    return uri.toString();
+  };
+
+  const start = (service: Service): void => {
+    const child = spawn('npm', ['start'], {
+      cwd: path.join(SERVICES_DIR, `${service}-service`),
+      detached: true, // so the whole process group can be stopped
+      env: {
+        ...process.env,
+        NODE_ENV: 'development',
+        PORT: String(PORTS[service]),
+        MONGO_URI: databaseFor(service),
+        KAFKA_BROKERS,
+        STORAGE_PATH: storage,
+        JWT_SECRET: `e2e-${RUN}`,
+        STUDIO_EMAILS: STUDIO,
+        RESEND_API_KEY: '' // email dry run
+      }
+    });
+    const keep = (chunk: Buffer): void => { logs[service] = (logs[service] ?? '') + chunk.toString(); };
+    child.stdout?.on('data', keep);
+    child.stderr?.on('data', keep);
+    processes.push(child);
+  };
+
+  const printLogs = (): void => {
+    for (const [service, log] of Object.entries(logs)) {
+      console.error(`--- ${service}\n${log.slice(-1500)}`);
+    }
+  };
+
+  const call = async (
+    service: Service, method: string, url: string, token?: string, body?: Json | FormData
+  ): Promise<Response> => fetch(`http://localhost:${PORTS[service]}${url}`, {
+    method,
+    headers: {
+      ...(token && { authorization: `Bearer ${token}` }),
+      ...(body && !(body instanceof FormData) && { 'content-type': 'application/json' })
+    },
+    ...(body && { body: body instanceof FormData ? body : JSON.stringify(body) })
+  });
+
+  const eventually = async <T>(check: () => T | Promise<T>): Promise<T> =>
+    vi.waitFor(check, { timeout: 20000, interval: 200 });
+
+  /** Waits for the event behind an email and returns the token in its link. */
+  const emailedToken = async (eventType: string, field: string, to: string): Promise<string> =>
+    eventually(() => {
+      const event = events.find((e) => e.eventType === eventType && (e.clientEmail ?? e.email) === to);
+      expect(event, `${eventType} for ${to}`).toBeDefined();
+      return String(event?.[field]).split('/').pop() ?? '';
+    });
+
+  const signIn = async (token: string): Promise<Json> => {
+    const res = await call('invitation', 'GET', `/magic-link/${token}`);
+    expect(res.status).toBe(200);
+    return (await res.json() as Json).data;
+  };
+
+  beforeAll(async () => {
+    storage = await mkdtemp(path.join(tmpdir(), 'e2e-storage-'));
+    const kafka = new Kafka({ clientId: 'e2e-main-path', brokers: KAFKA_BROKERS.split(','), logLevel: 1 });
+    const admin = kafka.admin();
+    await admin.connect();
+    await admin.createTopics({
+      waitForLeaders: true,
+      topics: TOPICS.map((topic) => ({ topic, numPartitions: 1, replicationFactor: 1 }))
+    });
+
+    collector = kafka.consumer({ groupId: `e2e-main-path-${RUN}` });
+    await collector.connect();
+    await collector.subscribe({ topics: ['invitations', 'magic-links', 'notifications'], fromBeginning: false });
+    await collector.run({
+      eachMessage: async ({ message }) => { events.push(JSON.parse(String(message.value))); }
+    });
+
+    (Object.keys(PORTS) as Service[]).forEach(start);
+
+    // HTTP answers once a service is up; its consumer group must be stable too
+    const withHttp = (Object.keys(PORTS) as Service[]).filter((s) => s !== 'notification');
+    const consumers = ['user', 'invitation', 'shoot', 'file', 'notification'].map((s) => `${s}-service`);
+    try {
+      await vi.waitFor(async () => {
+        for (const service of withHttp) {
+          expect((await call(service, 'GET', '/health')).status, service).toBe(200);
+        }
+        const { groups } = await admin.describeGroups(consumers);
+        expect(groups.filter((g) => g.state !== 'Stable').map((g) => g.groupId)).toEqual([]);
+      }, { timeout: 60000, interval: 500 });
+    } catch (error) {
+      printLogs();
+      throw error;
+    } finally {
+      await admin.disconnect();
+    }
+  }, 90000);
+
+  afterAll(async () => {
+    await Promise.all(processes.map(async (child) => {
+      if (child.pid === undefined || child.exitCode !== null) { return; }
+      const exited = new Promise((resolve) => child.once('exit', resolve));
+      process.kill(-child.pid, 'SIGTERM');
+      await exited;
+    }));
+    await collector?.disconnect();
+    for (const service of Object.keys(PORTS) as Service[]) {
+      const connection = await mongoose.createConnection(databaseFor(service)).asPromise();
+      await connection.dropDatabase();
+      await connection.close();
+    }
+    if (storage) { await rm(storage, { recursive: true, force: true }); }
+  }, 60000);
+
+  it('takes a client from the invitation to their downloaded photos', async ({ onTestFailed }) => {
+    onTestFailed(printLogs);
+    const emma = `emma+${RUN}@example.com`;
+
+    // The photographer signs in by email
+    expect((await call('invitation', 'POST', '/magic-link', undefined, { email: STUDIO })).status).toBe(202);
+    const studio = await signIn(await emailedToken('magic.link.requested', 'magicLinkUrl', STUDIO));
+    expect(studio.role).toBe('photographer');
+
+    // They create a shoot, and the client is invited
+    const created = await call('shoot', 'POST', '/shoots', studio.accessToken, {
+      title: 'Emma & Louis', clientEmail: emma, photographerId: 'romain'
+    });
+    expect(created.status).toBe(201);
+    const shootId: string = (await created.json() as Json).data.id;
+
+    const invited = await signIn(await emailedToken('invitation.created', 'magicLinkUrl', emma));
+    expect(invited).toMatchObject({ role: 'client', shootIds: [shootId] });
+    await eventually(() => {
+      expect(events).toContainEqual(expect.objectContaining({
+        eventType: 'invitation.sent', email: emma, status: 'sent'
+      }));
+    });
+
+    // Two photos are uploaded; the client sees nothing yet
+    for (const [filename, width] of [['DSC_10.jpg', 3000], ['DSC_9.jpg', 1000]] as const) {
+      const jpeg: Buffer = await sharp({
+        create: { width, height: 800, channels: 3, background: '#a0522d' }
+      }).jpeg().toBuffer();
+      const form = new FormData();
+      form.append('shootId', shootId);
+      form.append('file', new Blob([new Uint8Array(jpeg)], { type: 'image/jpeg' }), filename);
+      expect((await call('file', 'POST', '/files', studio.accessToken, form)).ok).toBe(true);
+    }
+    await eventually(async () => {
+      const preview = await call('shoot', 'GET', `/shoots/${shootId}/gallery`, studio.accessToken);
+      expect((await preview.json() as Json).data.photos).toHaveLength(2);
+    });
+    expect((await call('shoot', 'GET', `/shoots/${shootId}/gallery`, invited.accessToken)).status).toBe(404);
+    expect((await call('file', 'GET', `/files?shootId=${shootId}`, invited.accessToken)).status).toBe(403);
+
+    // Delivering opens the gallery and emails a fresh link
+    const delivered = await call('shoot', 'PATCH', `/shoots/${shootId}`, studio.accessToken, { status: 'delivered' });
+    expect(delivered.status).toBe(200);
+    const client = await signIn(await emailedToken('gallery.ready', 'galleryUrl', emma));
+
+    const gallery = await call('shoot', 'GET', `/shoots/${shootId}/gallery`, client.accessToken);
+    const { photos } = (await gallery.json() as Json).data;
+    expect(photos.map((photo: Json) => [photo.filename, photo.width])).toEqual([
+      ['DSC_9.jpg', 1000], ['DSC_10.jpg', 2400]
+    ]);
+
+    // They view a photo, keep it, and download everything
+    const thumb = await eventually(async () => {
+      const res = await call('file', 'GET', `/files/${photos[1].id}/download?resolution=thumb`, client.accessToken);
+      expect(res.status).toBe(200);
+      return Buffer.from(await res.arrayBuffer());
+    });
+    expect((await sharp(thumb).metadata()).width).toBe(400);
+
+    const kept = await call('shoot', 'PUT', `/shoots/${shootId}/favourites/${photos[0].id}`, client.accessToken);
+    expect(kept.status).toBe(200);
+    const seenByStudio = await call('shoot', 'GET', `/shoots/${shootId}/gallery`, studio.accessToken);
+    expect((await seenByStudio.json() as Json).data.photos.map((p: Json) => p.isFavourite)).toEqual([true, false]);
+
+    const archive = await call('file', 'POST', '/files/archives', client.accessToken, { shootId, type: 'jpeg' });
+    const { id } = (await archive.json() as Json).data;
+    const zip = await eventually(async () => {
+      const res = await call('file', 'GET', `/files/archives/${id}/download`, client.accessToken);
+      expect(res.status).toBe(200);
+      return Buffer.from(await res.arrayBuffer());
+    });
+    expect(zip.subarray(0, 2).toString()).toBe('PK');
+    expect(zip.includes('DSC_9.jpg') && zip.includes('DSC_10.jpg')).toBe(true);
+
+    // Someone else cannot see any of it
+    const other = `noah+${RUN}@example.com`;
+    await call('shoot', 'POST', '/shoots', studio.accessToken, {
+      title: 'Noah', clientEmail: other, photographerId: 'romain'
+    });
+    const stranger = await signIn(await emailedToken('invitation.created', 'magicLinkUrl', other));
+    expect((await call('shoot', 'GET', `/shoots/${shootId}/gallery`, stranger.accessToken)).status).toBe(404);
+    expect((await call('file', 'GET', `/files/${photos[0].id}/download`, stranger.accessToken)).status).toBe(404);
+  }, 60000);
+});
