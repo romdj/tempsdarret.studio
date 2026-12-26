@@ -90,7 +90,7 @@ Model the domain, not just data:
   EmailAddress, DateRange, expiry duration). Model value objects explicitly
   rather than passing bare strings/dates around.
 - **Aggregates**: cluster entities + value objects behind an aggregate root that
-  enforces invariants (the Invitation aggregate owns its MagicLink and its 48h
+  enforces invariants (the Invitation aggregate owns its MagicLink and its 7-day
   expiry rule); mutate through the root only.
 - **Repositories** return domain objects, not raw DB documents (as
   `ShootRepository`/`UserRepository` do); persistence details stay behind them.

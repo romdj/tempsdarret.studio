@@ -263,7 +263,7 @@ Building resilient microservices workflows:
 ## ✨ Key Architecture Features
 
 ### 🔐 Authentication & Security
-- **Passwordless Magic Links**: Email-based authentication with 15-minute expiry
+- **Passwordless Magic Links**: Email-based authentication, single-use links valid for 7 days
 - **Role-Based Access Control**: Fine-grained permissions (Photographer/Client/Guest)
 - **JWT Session Management**: Stateless authentication with secure token handling
 - **Secure File Access**: Signed URLs with role-based download restrictions

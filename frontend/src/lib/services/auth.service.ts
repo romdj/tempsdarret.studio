@@ -15,7 +15,7 @@ export interface AuthSession {
 
 export const AuthService = {
 	/**
-	 * Validate magic link token (64-char hex, 48h expiry per ADR-003)
+	 * Validate magic link token (64-char hex, 7-day expiry per ADR-003)
 	 */
 	async validateMagicLink(token: string): Promise<ValidateMagicLinkResponse> {
 		const response = await ApiClient.post<ValidateMagicLinkResponse>(
