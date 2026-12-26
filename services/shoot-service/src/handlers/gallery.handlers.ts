@@ -1,5 +1,5 @@
 import { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
-import { canAccessShoot, sessionOf, type Session } from '@tempsdarret/shared/auth';
+import { ownsShoot, sessionOf, type Session } from '@tempsdarret/shared/auth';
 import { Shoot } from '@tempsdarret/shared/schemas/shoot.schema';
 import { isGuest } from '../persistence/guests';
 import { GalleryService, GalleryViewer } from '../services/gallery.service';
@@ -49,7 +49,7 @@ export class GalleryHandlers {
     request: FastifyRequest<{ Params: ShootParams }>
   ): Promise<{ shoot: Shoot; viewer: GalleryViewer } | null> {
     const shoot = await this.shootService.getShoot(request.params.shootId);
-    const viewer = shoot && await viewerOf(sessionOf(request), shoot.id);
+    const viewer = shoot && await viewerOf(sessionOf(request), shoot);
     if (!shoot || !viewer) {
       return null;
     }
@@ -58,11 +58,11 @@ export class GalleryHandlers {
   }
 }
 
-const viewerOf = async (session: Session, shootId: string): Promise<GalleryViewer | null> => {
-  if (canAccessShoot(session, shootId)) {
+const viewerOf = async (session: Session, shoot: Shoot): Promise<GalleryViewer | null> => {
+  if (ownsShoot(session, shoot)) {
     return session.role;
   }
-  return await isGuest(shootId, session.email) ? 'guest' : null;
+  return session.role === 'client' && await isGuest(shoot.id, session.email) ? 'guest' : null;
 };
 
 export function registerGalleryRoutes(fastify: FastifyInstance, handlers: GalleryHandlers): void {

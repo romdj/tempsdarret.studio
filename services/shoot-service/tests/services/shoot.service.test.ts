@@ -58,9 +58,9 @@ describe('ShootService', () => {
 
       mockShootRepository.create.mockResolvedValue(mockSavedShoot);
 
-      const createdShoot = await shootService.createShoot(shootData);
+      const createdShoot = await shootService.createShoot('a', shootData);
 
-      expect(mockShootRepository.create).toHaveBeenCalledWith(shootData);
+      expect(mockShootRepository.create).toHaveBeenCalledWith({ ...shootData, studioId: 'a' });
       expect(mockShootCreatedPublisher.publish).toHaveBeenCalledWith(mockSavedShoot);
       expect(createdShoot).toMatchObject({
         title: 'Wedding Photography',
@@ -78,7 +78,7 @@ describe('ShootService', () => {
         photographerId: 'photographer_123'
       } as CreateShootRequest;
 
-      await expect(shootService.createShoot(shootData)).rejects.toThrow(ZodError);
+      await expect(shootService.createShoot('a', shootData)).rejects.toThrow(ZodError);
     });
   });
 
@@ -137,9 +137,9 @@ describe('ShootService', () => {
 
       mockShootRepository.updateById.mockResolvedValue(mockUpdatedShoot);
 
-      const updatedShoot = await shootService.updateShoot('shoot_1234567890abcdef1234567890abcdef', updateData);
+      const updatedShoot = await shootService.updateShoot('a', 'shoot_1234567890abcdef1234567890abcdef', updateData);
 
-      expect(mockShootRepository.updateById).toHaveBeenCalledWith('shoot_1234567890abcdef1234567890abcdef', updateData);
+      expect(mockShootRepository.updateById).toHaveBeenCalledWith('a', 'shoot_1234567890abcdef1234567890abcdef', updateData);
       expect(updatedShoot).toMatchObject({
         title: 'Updated Title',
         status: 'in_progress',
@@ -164,9 +164,9 @@ describe('ShootService', () => {
         total: 1
       });
 
-      const result = await shootService.listShoots(query);
+      const result = await shootService.listShoots({ studioId: 'a' }, query);
 
-      expect(mockShootRepository.findMany).toHaveBeenCalledWith(query, undefined);
+      expect(mockShootRepository.findMany).toHaveBeenCalledWith(query, { studioId: 'a' });
       expect(result).toEqual({
         shoots: [{ id: 'shoot_1', title: 'Shoot 1' }],
         total: 1,
@@ -181,16 +181,16 @@ describe('ShootService', () => {
     it('should delete a shoot successfully', async () => {
       mockShootRepository.deleteById.mockResolvedValue(true);
 
-      const deleted = await shootService.deleteShoot('shoot_1234567890abcdef1234567890abcdef');
+      const deleted = await shootService.deleteShoot('a', 'shoot_1234567890abcdef1234567890abcdef');
 
-      expect(mockShootRepository.deleteById).toHaveBeenCalledWith('shoot_1234567890abcdef1234567890abcdef');
+      expect(mockShootRepository.deleteById).toHaveBeenCalledWith('a', 'shoot_1234567890abcdef1234567890abcdef');
       expect(deleted).toBe(true);
     });
 
     it('should return false for non-existent shoot', async () => {
       mockShootRepository.deleteById.mockResolvedValue(false);
 
-      const deleted = await shootService.deleteShoot('shoot_nonexistent123456789012345678901234');
+      const deleted = await shootService.deleteShoot('a', 'shoot_nonexistent123456789012345678901234');
       expect(deleted).toBe(false);
     });
   });

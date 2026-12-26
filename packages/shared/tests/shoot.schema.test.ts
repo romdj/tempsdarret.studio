@@ -192,6 +192,7 @@ describe('Shoot Schemas', () => {
   describe('ShootSchema (full model)', () => {
     const validShoot = {
       id: 'shoot_1234567890abcdef1234567890abcdef',
+      studioId: 'a',
       title: 'Wedding Photography',
       clientEmail: 'client@example.com',
       photographerId: 'photographer_123',
@@ -210,6 +211,7 @@ describe('Shoot Schemas', () => {
     it('should validate shoot without optional fields', () => {
       const minimalShoot = {
         id: 'shoot_1234567890abcdef1234567890abcdef',
+        studioId: 'a',
         title: 'Portrait Session',
         clientEmail: 'client@example.com',
         photographerId: 'photographer_456',
@@ -238,7 +240,7 @@ describe('Shoot Schemas', () => {
     });
 
     it('should require all mandatory fields', () => {
-      const requiredFields = ['id', 'title', 'clientEmail', 'photographerId', 'status', 'createdAt', 'updatedAt'];
+      const requiredFields = ['id', 'studioId', 'title', 'clientEmail', 'photographerId', 'status', 'createdAt', 'updatedAt'];
       
       requiredFields.forEach(field => {
         const shoot = { ...validShoot };

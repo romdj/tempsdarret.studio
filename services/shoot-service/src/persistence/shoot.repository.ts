@@ -6,8 +6,10 @@ import {
 } from '@tempsdarret/shared/schemas/shoot.schema';
 import { generateShootId } from '../shared/utils/id';
 
+export type ShootScope = { studioId: string } | { shootIds: string[] };
+
 export class ShootRepository {
-  async create(shootData: CreateShootRequest): Promise<IShootDocument> {
+  async create(shootData: CreateShootRequest & { studioId: string }): Promise<IShootDocument> {
     const shootDoc = new ShootModel({
       id: generateShootId(),
       ...shootData,
@@ -17,17 +19,17 @@ export class ShootRepository {
     return await shootDoc.save();
   }
 
-  async findById(shootId: string): Promise<IShootDocument | null> {
-    return await ShootModel.findOne({ id: shootId }).exec();
+  async findById(shootId: string, studioId?: string): Promise<IShootDocument | null> {
+    return await ShootModel.findOne({ id: shootId, ...(studioId !== undefined && { studioId }) }).exec();
   }
 
   async findByReference(reference: string): Promise<IShootDocument | null> {
     return await ShootModel.findOne({ reference }).exec();
   }
 
-  async updateById(shootId: string, updateData: UpdateShootRequest): Promise<IShootDocument | null> {
+  async updateById(studioId: string, shootId: string, updateData: UpdateShootRequest): Promise<IShootDocument | null> {
     return await ShootModel.findOneAndUpdate(
-      { id: shootId },
+      { id: shootId, studioId },
       updateData,
       { new: true }
     ).exec();
@@ -35,11 +37,11 @@ export class ShootRepository {
 
   async findMany(
     query: ShootQuery,
-    onlyIds?: string[]
+    scope: ShootScope
   ): Promise<{ shoots: IShootDocument[]; total: number }> {
     // Build MongoDB filter
     const filter = {
-      ...(onlyIds && { id: { $in: onlyIds } }),
+      ...('shootIds' in scope ? { id: { $in: scope.shootIds } } : { studioId: scope.studioId }),
       ...(query.photographerId && { photographerId: query.photographerId }),
       ...(query.clientEmail && { clientEmail: query.clientEmail }),
       ...(query.status && { status: query.status }),
@@ -67,8 +69,8 @@ export class ShootRepository {
     return { shoots, total };
   }
 
-  async deleteById(shootId: string): Promise<boolean> {
-    const result = await ShootModel.deleteOne({ id: shootId }).exec();
+  async deleteById(studioId: string, shootId: string): Promise<boolean> {
+    const result = await ShootModel.deleteOne({ id: shootId, studioId }).exec();
     return result.deletedCount > 0;
   }
 }

@@ -27,6 +27,9 @@ model Shoot {
   @pattern("^shoot_[a-f0-9]{32}$")
   id: string;
   
+  @doc("Studio the shoot belongs to, set from the photographer's session")
+  studioId: string;
+  
   @doc("Shoot title")
   @minLength(1)
   @maxLength(100)

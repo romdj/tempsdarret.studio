@@ -15,6 +15,7 @@ export interface BaseEvent {
 
 // Shoot event data structures mapping to AsyncAPI schemas
 export interface ShootCreatedData {
+  studioId: string;
   shootId: string;
   title: string;
   clientEmail: string;
@@ -43,6 +44,7 @@ export interface ShootCompletedData {
 }
 
 export interface ShootDeliveredData {
+  studioId: string;
   shootId: string;
   clientEmail: string;
   deliveredAt: string;

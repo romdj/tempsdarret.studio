@@ -1,4 +1,4 @@
-import { ShootRepository } from '../persistence/shoot.repository';
+import { ShootRepository, type ShootScope } from '../persistence/shoot.repository';
 import { PhotoRepository } from '../persistence/photo.repository';
 import { ShootCreatedPublisher } from '../events/publishers/shoot-created.publisher';
 import { ShootDeliveredPublisher } from '../events/publishers/shoot-delivered.publisher';
@@ -20,12 +20,12 @@ export class ShootService {
     private readonly photoRepository: PhotoRepository
   ) {}
 
-  async createShoot(shootData: CreateShootRequest): Promise<Shoot> {
+  async createShoot(studioId: string, shootData: CreateShootRequest): Promise<Shoot> {
     // Validate input data
     const validatedData = CreateShootRequestSchema.parse(shootData);
 
     // Save to database
-    const savedShoot = await this.shootRepository.create(validatedData);
+    const savedShoot = await this.shootRepository.create({ ...validatedData, studioId });
 
     // Publish event (this triggers the invitation flow)
     await this.shootCreatedPublisher.publish(savedShoot);
@@ -42,12 +42,12 @@ export class ShootService {
     return shoot ? shoot.toJSON() as unknown as Shoot : null;
   }
 
-  async updateShoot(shootId: string, updateData: UpdateShootRequest): Promise<Shoot | null> {
+  async updateShoot(studioId: string, shootId: string, updateData: UpdateShootRequest): Promise<Shoot | null> {
     // Validate update data
     const validatedData = UpdateShootRequestSchema.parse(updateData);
 
-    const previous = await this.shootRepository.findById(shootId);
-    const updatedShoot = await this.shootRepository.updateById(shootId, validatedData);
+    const previous = await this.shootRepository.findById(shootId, studioId);
+    const updatedShoot = await this.shootRepository.updateById(studioId, shootId, validatedData);
     if (!updatedShoot) {
       return null;
     }
@@ -61,7 +61,7 @@ export class ShootService {
     return shoot;
   }
 
-  async listShoots(query: ShootQuery, onlyIds?: string[]): Promise<{
+  async listShoots(scope: ShootScope, query: ShootQuery): Promise<{
     shoots: Shoot[];
     total: number;
     page: number;
@@ -71,7 +71,7 @@ export class ShootService {
     // Validate query parameters (also resolves paging defaults)
     const validatedQuery = ShootQuerySchema.parse(query);
 
-    const { shoots, total } = await this.shootRepository.findMany(validatedQuery, onlyIds);
+    const { shoots, total } = await this.shootRepository.findMany(validatedQuery, scope);
 
     return {
       shoots: shoots.map(shoot => shoot.toJSON() as unknown as Shoot),
@@ -82,7 +82,7 @@ export class ShootService {
     };
   }
 
-  async deleteShoot(shootId: string): Promise<boolean> {
-    return await this.shootRepository.deleteById(shootId);
+  async deleteShoot(studioId: string, shootId: string): Promise<boolean> {
+    return await this.shootRepository.deleteById(studioId, shootId);
   }
 }

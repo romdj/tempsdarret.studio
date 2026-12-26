@@ -1,8 +1,16 @@
 import { FastifyRequest, FastifyReply } from 'fastify';
 import { ShootService } from '../services/shoot.service';
 import { CreateShootRequest, UpdateShootRequest, ShootQuery } from '@tempsdarret/shared/schemas/shoot.schema';
-import { canAccessShoot, sessionOf } from '@tempsdarret/shared/auth';
+import { ownsShoot, sessionOf } from '@tempsdarret/shared/auth';
 import { ZodError } from 'zod';
+
+const studioOf = (request: FastifyRequest): string => {
+  const { studioId } = sessionOf(request);
+  if (!studioId) {
+    throw new Error('Missing photographer studio');
+  }
+  return studioId;
+};
 
 export class ShootHandlers {
   constructor(private readonly shootService: ShootService) {}
@@ -12,7 +20,7 @@ export class ShootHandlers {
     reply: FastifyReply
   ): Promise<void> {
     try {
-      const shoot = await this.shootService.createShoot(request.body);
+      const shoot = await this.shootService.createShoot(studioOf(request), request.body);
 
       reply.code(201).send({
         data: shoot,
@@ -47,7 +55,7 @@ export class ShootHandlers {
       const shoot = await this.shootService.getShoot(request.params.shootId);
 
       // Same answer for a missing shoot and someone else's
-      if (!shoot || !canAccessShoot(sessionOf(request), shoot.id)) {
+      if (!shoot || !ownsShoot(sessionOf(request), shoot)) {
         reply.code(404).send({
           code: 404,
           message: 'Shoot not found'
@@ -77,6 +85,7 @@ export class ShootHandlers {
   ): Promise<void> {
     try {
       const shoot = await this.shootService.updateShoot(
+        studioOf(request),
         request.params.shootId,
         request.body
       );
@@ -122,8 +131,8 @@ export class ShootHandlers {
       const session = sessionOf(request);
       const { shoots, total, page, limit, totalPages } =
         await this.shootService.listShoots(
-          request.query,
-          session.role === 'client' ? session.shootIds : undefined
+          session.role === 'client' ? { shootIds: session.shootIds } : { studioId: studioOf(request) },
+          request.query
         );
 
       reply.send({
@@ -156,7 +165,7 @@ export class ShootHandlers {
     reply: FastifyReply
   ): Promise<void> {
     try {
-      const deleted = await this.shootService.deleteShoot(request.params.shootId);
+      const deleted = await this.shootService.deleteShoot(studioOf(request), request.params.shootId);
 
       if (!deleted) {
         reply.code(404).send({

@@ -48,6 +48,38 @@ describe('Client gallery', () => {
     await processed('f-9', 'DSC_9.jpg');
   });
 
+  it('hides shoots and favourites from another studio even with a guest invitation', async () => {
+    const url = `/shoots/${shootId}`;
+    const headers = await authHeaders({ studioId: 'b', email: 'b@example.com' });
+    await guestEventHandlers['guest.invited']({ shootId, guestEmail: 'b@example.com' });
+    const original = (await deliver()).json().data;
+    expect((await app.inject({ url, headers })).statusCode).toBe(404);
+    expect((await app.inject({ method: 'PATCH', url, headers, payload: { title: 'Changed' } })).statusCode).toBe(404);
+    expect((await app.inject({ url: url + '/gallery', headers })).statusCode).toBe(404);
+    for (const method of ['PUT', 'DELETE'] as const) {
+      expect((await app.inject({ method, url: url + '/favourites/f-9', headers })).statusCode).toBe(404);
+    }
+    expect((await app.inject({ method: 'DELETE', url, headers })).statusCode).toBe(404);
+    expect((await app.inject({ url: '/shoots', headers })).json()).toMatchObject({ data: [], meta: { total: 0 } });
+    expect((await asStudio('GET', url)).json().data).toEqual(original);
+    expect((await asStudio('GET', url + '/gallery')).json().data.photos[0].isFavourite).toBe(false);
+  });
+
+  it('takes the studio only from the session', async () => {
+    const headers = await authHeaders({ studioId: 'b' });
+    const created = await app.inject({
+      method: 'POST', url: '/shoots', headers,
+      payload: { title: 'B', clientEmail: 'emma@example.com', photographerId: 'p-1', studioId: 'a' }
+    });
+    const { id, studioId } = created.json().data;
+    expect(studioId).toBe('b');
+    expect(published[0]?.data).toMatchObject({ studioId: 'b' });
+    const updated = await app.inject({
+      method: 'PATCH', url: `/shoots/${id}`, headers, payload: { studioId: 'a', title: 'New' }
+    });
+    expect(updated.json().data).toMatchObject({ studioId: 'b', title: 'New' });
+  });
+
   it('shows the photos in shooting order once delivered', async () => {
     expect((await asClient('GET', '/gallery')).statusCode).toBe(404);
     await deliver();
@@ -125,7 +157,7 @@ describe('Client gallery', () => {
     await deliver();
     expect(published.map((event) => event.eventType)).toEqual(['shoot.delivered']);
     expect(published[0]?.data).toMatchObject({
-      shootId, title: 'Emma & Louis', clientEmail: 'emma@example.com', totalPhotos: 2
+      shootId, studioId: 'tempsdarret', title: 'Emma & Louis', clientEmail: 'emma@example.com', totalPhotos: 2
     });
   });
 });

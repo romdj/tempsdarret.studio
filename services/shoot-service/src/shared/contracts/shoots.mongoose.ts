@@ -15,6 +15,7 @@ const shootSchema = new Schema<IShootDocument>({
     match: /^shoot_[a-f0-9]{32}$/,
     index: true
   },
+  studioId: { type: String, required: true, index: true },
   title: {
     type: String,
     required: true,

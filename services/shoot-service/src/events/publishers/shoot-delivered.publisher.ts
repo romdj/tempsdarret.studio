@@ -16,6 +16,7 @@ export class ShootDeliveredPublisher {
       eventType: SHOOT_EVENT_TYPES.DELIVERED,
       data: {
         shootId: shoot.id,
+        studioId: shoot.studioId,
         title: shoot.title,
         clientEmail: shoot.clientEmail,
         totalPhotos,

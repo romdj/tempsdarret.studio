@@ -37,7 +37,7 @@ describe('Shoot Service Integration Tests', () => {
       };
 
       // Step 1: Create shoot
-      const createdShoot = await shootService.createShoot(shootData);
+      const createdShoot = await shootService.createShoot('a', shootData);
       
       expect(createdShoot).toMatchObject({
         title: 'Integration Test Wedding',
@@ -53,6 +53,7 @@ describe('Shoot Service Integration Tests', () => {
           eventType: 'shoot.created',
           data: expect.objectContaining({
             shootId: createdShoot.id,
+            studioId: 'a',
             clientEmail: 'integration@example.com'
           })
         }),
@@ -64,7 +65,7 @@ describe('Shoot Service Integration Tests', () => {
       expect(retrievedShoot).toEqual(createdShoot);
 
       // Step 4: Update the shoot
-      const updatedShoot = await shootService.updateShoot(createdShoot.id, {
+      const updatedShoot = await shootService.updateShoot('a', createdShoot.id, {
         status: 'in_progress',
         location: 'Updated Venue'
       });
@@ -77,7 +78,7 @@ describe('Shoot Service Integration Tests', () => {
       });
 
       // Step 5: List shoots and verify it appears
-      const { shoots, total } = await shootService.listShoots({
+      const { shoots, total } = await shootService.listShoots({ studioId: 'a' }, {
         photographerId: 'photographer_integration'
       });
 
@@ -85,7 +86,7 @@ describe('Shoot Service Integration Tests', () => {
       expect(shoots[0].id).toBe(createdShoot.id);
 
       // Step 6: Delete the shoot
-      const deleted = await shootService.deleteShoot(createdShoot.id);
+      const deleted = await shootService.deleteShoot('a', createdShoot.id);
       expect(deleted).toBe(true);
 
       // Step 7: Verify it's gone
@@ -124,42 +125,42 @@ describe('Shoot Service Integration Tests', () => {
 
       const createdShoots = [];
       for (const shootData of testShoots) {
-        const shoot = await shootService.createShoot(shootData);
+        const shoot = await shootService.createShoot('a', shootData);
         createdShoots.push(shoot);
       }
 
       // Test 1: Filter by photographer
-      const photographer1Shoots = await shootService.listShoots({
+      const photographer1Shoots = await shootService.listShoots({ studioId: 'a' }, {
         photographerId: 'photographer_1'
       });
       expect(photographer1Shoots.total).toBe(2);
       expect(photographer1Shoots.shoots.every(s => s.photographerId === 'photographer_1')).toBe(true);
 
       // Test 2: Filter by date range
-      const juneShoots = await shootService.listShoots({
+      const juneShoots = await shootService.listShoots({ studioId: 'a' }, {
         fromDate: new Date('2024-06-01T00:00:00Z'),
         toDate: new Date('2024-06-30T23:59:59Z')
       });
       expect(juneShoots.total).toBe(2);
 
       // Test 3: Update one shoot status and filter by status
-      await shootService.updateShoot(createdShoots[0].id, { status: 'completed' });
+      await shootService.updateShoot('a', createdShoots[0].id, { status: 'completed' });
       
-      const completedShoots = await shootService.listShoots({ status: 'completed' });
+      const completedShoots = await shootService.listShoots({ studioId: 'a' }, { status: 'completed' });
       expect(completedShoots.total).toBe(1);
       expect(completedShoots.shoots[0].id).toBe(createdShoots[0].id);
 
       // Test 4: Pagination
-      const firstPage = await shootService.listShoots({ limit: 2, page: 1 });
+      const firstPage = await shootService.listShoots({ studioId: 'a' }, { limit: 2, page: 1 });
       expect(firstPage.shoots).toHaveLength(2);
       expect(firstPage.total).toBe(4);
 
-      const secondPage = await shootService.listShoots({ limit: 2, page: 2 });
+      const secondPage = await shootService.listShoots({ studioId: 'a' }, { limit: 2, page: 2 });
       expect(secondPage.shoots).toHaveLength(2);
       expect(secondPage.total).toBe(4);
 
       // Test 5: Combined filters
-      const complexQuery = await shootService.listShoots({
+      const complexQuery = await shootService.listShoots({ studioId: 'a' }, {
         photographerId: 'photographer_1',
         fromDate: new Date('2024-06-01T00:00:00Z'),
         toDate: new Date('2024-12-31T23:59:59Z'),
@@ -217,11 +218,11 @@ describe('Shoot Service Integration Tests', () => {
 
       for (const testCase of edgeCases) {
         if (testCase.shouldSucceed) {
-          const result = await shootService.createShoot(testCase.data as CreateShootRequest);
+          const result = await shootService.createShoot('a', testCase.data as CreateShootRequest);
           expect(result).toBeTruthy();
           expect(result.title).toBe(testCase.data.title);
         } else {
-          await expect(shootService.createShoot(testCase.data as CreateShootRequest)).rejects.toThrow();
+          await expect(shootService.createShoot('a', testCase.data as CreateShootRequest)).rejects.toThrow();
         }
       }
     });
@@ -235,7 +236,7 @@ describe('Shoot Service Integration Tests', () => {
       };
 
       const promises = Array(5).fill(null).map(() => 
-        shootService.createShoot(shootData)
+        shootService.createShoot('a', shootData)
       );
 
       const results = await Promise.all(promises);
@@ -264,7 +265,7 @@ describe('Shoot Service Integration Tests', () => {
       // Create all shoots
       const startTime = Date.now();
       const createdShoots = await Promise.all(
-        largeBatch.map(shootData => shootService.createShoot(shootData))
+        largeBatch.map(shootData => shootService.createShoot('a', shootData))
       );
       const creationTime = Date.now() - startTime;
 
@@ -273,7 +274,7 @@ describe('Shoot Service Integration Tests', () => {
 
       // Test querying performance
       const queryStartTime = Date.now();
-      const result = await shootService.listShoots({
+      const result = await shootService.listShoots({ studioId: 'a' }, {
         photographerId: 'photographer_1',
         limit: 20
       });
@@ -296,7 +297,7 @@ describe('Shoot Service Integration Tests', () => {
       ];
 
       for (const malformedInput of malformedInputs) {
-        await expect(shootService.createShoot(malformedInput as any)).rejects.toThrow();
+        await expect(shootService.createShoot('a', malformedInput as any)).rejects.toThrow();
       }
     });
   });

@@ -171,6 +171,8 @@ components:
       type: object
       description: Generated from ShootCreatedData TypeScript interface
       properties:
+        studioId:
+          type: string
         shootId:
           type: string
           description: Unique shoot identifier
@@ -201,6 +203,7 @@ components:
           format: date-time
           description: Creation timestamp
       required:
+        - studioId
         - shootId
         - title
         - clientEmail
@@ -270,6 +273,8 @@ components:
       type: object
       description: Generated from ShootDeliveredData TypeScript interface
       properties:
+        studioId:
+          type: string
         shootId:
           type: string
           description: Unique shoot identifier
@@ -296,6 +301,7 @@ components:
           format: date-time
           description: Optional expiration date
       required:
+        - studioId
         - shootId
         - clientEmail
         - deliveredAt

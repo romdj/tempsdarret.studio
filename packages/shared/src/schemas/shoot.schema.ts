@@ -7,6 +7,7 @@ export const ShootStatusSchema = z.enum(['planned', 'in_progress', 'completed', 
 // Maps to our TypeSpec Shoot model
 export const ShootSchema = z.object({
   id: ShootIdSchema,
+  studioId: z.string().min(1),
   title: z.string().min(1).max(100),
   clientEmail: EmailSchema,
   photographerId: z.string(),
