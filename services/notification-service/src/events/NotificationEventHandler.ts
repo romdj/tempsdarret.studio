@@ -9,6 +9,7 @@
 import {
   InvitationCreatedEvent,
   GalleryReadyEvent,
+  GuestInvitedEvent,
   MagicLinkRequestedEvent,
   ShootUpdatedEvent,
   MagicLinkExpiringEvent
@@ -72,6 +73,20 @@ export class NotificationEventHandler {
       },
       shootId: event.shootId,
       correlationId: generateId()
+    });
+  }
+
+  async handleGuestInvited(event: GuestInvitedEvent): Promise<void> {
+    await this.emailService.sendGuestInvitationEmail({
+      recipientEmail: event.guestEmail,
+      variables: {
+        invitedBy: event.invitedBy,
+        eventName: event.shootTitle ?? STUDIO_NAME,
+        magicLinkUrl: event.magicLinkUrl,
+        expirationDate: event.expirationDate
+      },
+      shootId: event.shootId,
+      correlationId: event.invitationId
     });
   }
 

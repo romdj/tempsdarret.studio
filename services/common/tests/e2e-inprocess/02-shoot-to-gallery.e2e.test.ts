@@ -89,7 +89,7 @@ describe('E2E: shoot → email → gallery → favourite → download', () => {
   /** Waits for the event behind an email and returns the token in its link. */
   const emailedToken = async (eventType: string, field: string, to: string): Promise<string> =>
     eventually(() => {
-      const event = events.find((e) => e.eventType === eventType && (e.clientEmail ?? e.email) === to);
+      const event = events.find((e) => e.eventType === eventType && (e.clientEmail ?? e.guestEmail ?? e.email) === to);
       expect(event, `${eventType} for ${to}`).toBeDefined();
       return String(event?.[field]).split('/').pop() ?? '';
     });
@@ -228,6 +228,29 @@ describe('E2E: shoot → email → gallery → favourite → download', () => {
     });
     expect(zip.subarray(0, 2).toString()).toBe('PK');
     expect(zip.includes('DSC_9.jpg') && zip.includes('DSC_10.jpg')).toBe(true);
+
+    // They share the gallery with a guest, who sees photos but gets no originals
+    const aunt = `aunt+${RUN}@example.com`;
+    const shared = await call('invitation', 'POST', '/invitations/guests', client.accessToken, { shootId, email: aunt });
+    expect(shared.status).toBe(201);
+    const guest = await signIn(await emailedToken('guest.invited', 'magicLinkUrl', aunt));
+    expect(guest).toMatchObject({ shootIds: [], guestShootIds: [shootId] });
+    const photo = `/files/${photos[0].id}/download`;
+    const asGuest = async (service: Service, url: string): Promise<number> =>
+      (await call(service, 'GET', url, guest.accessToken)).status;
+    await eventually(async () => {
+      expect(await asGuest('shoot', `/shoots/${shootId}/gallery`)).toBe(200);
+      expect(await asGuest('file', `${photo}?resolution=high`)).toBe(200);
+    });
+    expect(await asGuest('file', photo)).toBe(404);
+
+    // Removing the guest works at once, although they are still signed in
+    const { id: guestId } = (await shared.json() as Json).data;
+    expect((await call('invitation', 'DELETE', `/invitations/guests/${guestId}`, client.accessToken)).status).toBe(204);
+    await eventually(async () => {
+      expect(await asGuest('shoot', `/shoots/${shootId}/gallery`)).toBe(404);
+      expect(await asGuest('file', `${photo}?resolution=high`)).toBe(404);
+    });
 
     // Someone else cannot see any of it
     const other = `noah+${RUN}@example.com`;

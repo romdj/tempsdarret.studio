@@ -1,7 +1,8 @@
 import { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
-import { canAccessShoot, sessionOf } from '@tempsdarret/shared/auth';
+import { canAccessShoot, sessionOf, type Session } from '@tempsdarret/shared/auth';
 import { Shoot } from '@tempsdarret/shared/schemas/shoot.schema';
-import { GalleryService } from '../services/gallery.service';
+import { isGuest } from '../persistence/guests';
+import { GalleryService, GalleryViewer } from '../services/gallery.service';
 import { ShootService } from '../services/shoot.service';
 
 interface ShootParams { shootId: string }
@@ -17,12 +18,12 @@ export class GalleryHandlers {
     request: FastifyRequest<{ Params: ShootParams }>,
     reply: FastifyReply
   ): Promise<void> {
-    const shoot = await this.visibleShoot(request);
-    if (!shoot) {
+    const visible = await this.visibleShoot(request);
+    if (!visible) {
       await reply.code(404).send({ code: 404, message: 'Gallery not found' });
       return;
     }
-    await reply.send({ data: await this.galleryService.getGallery(shoot) });
+    await reply.send({ data: await this.galleryService.getGallery(visible.shoot, visible.viewer) });
   }
 
   async setFavourite(
@@ -31,27 +32,38 @@ export class GalleryHandlers {
     isFavourite: boolean
   ): Promise<void> {
     const { photoId } = request.params;
-    const shoot = await this.visibleShoot(request);
-    if (!shoot || !await this.galleryService.setFavourite(shoot.id, photoId, isFavourite)) {
+    const visible = await this.visibleShoot(request);
+    if (visible?.viewer === 'guest') {
+      await reply.code(403).send({ code: 403, message: 'Guests cannot choose favourites' });
+      return;
+    }
+    if (!visible || !await this.galleryService.setFavourite(visible.shoot.id, photoId, isFavourite)) {
       await reply.code(404).send({ code: 404, message: 'Photo not found' });
       return;
     }
     await reply.send({ data: { id: photoId, isFavourite } });
   }
 
-  // A client sees the gallery once it is delivered, not while photos are sorted
+  // Clients and guests see the gallery once delivered, not while photos are sorted
   private async visibleShoot(
     request: FastifyRequest<{ Params: ShootParams }>
-  ): Promise<Shoot | null> {
-    const session = sessionOf(request);
+  ): Promise<{ shoot: Shoot; viewer: GalleryViewer } | null> {
     const shoot = await this.shootService.getShoot(request.params.shootId);
-    if (!shoot || !canAccessShoot(session, shoot.id)) {
+    const viewer = shoot && await viewerOf(sessionOf(request), shoot.id);
+    if (!shoot || !viewer) {
       return null;
     }
     const isDelivered = shoot.status === 'delivered' || shoot.status === 'archived';
-    return session.role === 'photographer' || isDelivered ? shoot : null;
+    return viewer === 'photographer' || isDelivered ? { shoot, viewer } : null;
   }
 }
+
+const viewerOf = async (session: Session, shootId: string): Promise<GalleryViewer | null> => {
+  if (canAccessShoot(session, shootId)) {
+    return session.role;
+  }
+  return await isGuest(shootId, session.email) ? 'guest' : null;
+};
 
 export function registerGalleryRoutes(fastify: FastifyInstance, handlers: GalleryHandlers): void {
   const access = { config: { access: 'client' as const } };

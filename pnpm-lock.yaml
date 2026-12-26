@@ -284,6 +284,9 @@ importers:
       ts-exif-parser:
         specifier: ^0.2.2
         version: 0.2.2
+      tsx:
+        specifier: ^4.23.13
+        version: 4.23.13
     devDependencies:
       '@types/node':
         specifier: ^20.19.43
@@ -300,9 +303,6 @@ importers:
       supertest:
         specifier: ^6.3.4
         version: 6.3.4
-      tsx:
-        specifier: ^4.23.13
-        version: 4.23.13
       typescript:
         specifier: ^5.9.3
         version: 5.9.3
@@ -321,6 +321,9 @@ importers:
       kafkajs:
         specifier: ^2.2.4
         version: 2.2.4
+      tsx:
+        specifier: ^4.23.13
+        version: 4.23.13
     devDependencies:
       '@types/node':
         specifier: ^20.19.43
@@ -337,9 +340,6 @@ importers:
       tsc-alias:
         specifier: ^1.9.4
         version: 1.9.4
-      tsx:
-        specifier: ^4.23.13
-        version: 4.23.13
       typescript:
         specifier: ^5.9.3
         version: 5.9.3
@@ -379,6 +379,9 @@ importers:
       resend:
         specifier: ^3.5.0
         version: 3.5.0(react-dom@19.2.8(react@19.2.8))(react@19.2.8)
+      tsx:
+        specifier: ^4.23.13
+        version: 4.23.13
     devDependencies:
       '@types/handlebars':
         specifier: ^4.1.0
@@ -392,9 +395,6 @@ importers:
       mongodb-memory-server:
         specifier: ^9.5.0
         version: 9.5.0(@aws-sdk/credential-providers@3.1126.0)
-      tsx:
-        specifier: ^4.23.13
-        version: 4.23.13
       typescript:
         specifier: ^5.9.3
         version: 5.9.3
@@ -419,6 +419,9 @@ importers:
       mongoose:
         specifier: ^8.24.4
         version: 8.24.4(@aws-sdk/credential-providers@3.1126.0)(socks@2.8.10)
+      tsx:
+        specifier: ^4.23.13
+        version: 4.23.13
       zod:
         specifier: ^4.5.4
         version: 4.5.4
@@ -432,9 +435,6 @@ importers:
       eslint:
         specifier: ^9.39.5
         version: 9.39.5(jiti@2.6.1)
-      tsx:
-        specifier: ^4.23.13
-        version: 4.23.13
       typescript:
         specifier: ^5.9.3
         version: 5.9.3
@@ -502,6 +502,9 @@ importers:
       jsonwebtoken:
         specifier: ^9.0.3
         version: 9.0.3
+      tsx:
+        specifier: ^4.23.13
+        version: 4.23.13
     devDependencies:
       '@types/bcryptjs':
         specifier: ^2.4.6
@@ -521,9 +524,6 @@ importers:
       mongodb-memory-server:
         specifier: ^10.4.3
         version: 10.4.3(@aws-sdk/credential-providers@3.1126.0)(socks@2.8.10)
-      tsx:
-        specifier: ^4.23.13
-        version: 4.23.13
       typescript:
         specifier: ^5.9.3
         version: 5.9.3
@@ -14661,7 +14661,7 @@ snapshots:
 
   '@stoplight/json-ref-readers@1.2.2(encoding@0.1.13)':
     dependencies:
-      node-fetch: 2.6.7(encoding@0.1.13)
+      node-fetch: 2.7.0(encoding@0.1.13)
       tslib: 1.14.1
     transitivePeerDependencies:
       - encoding

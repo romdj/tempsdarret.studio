@@ -34,6 +34,13 @@ const invitationSchema = new Schema<InvitationDocument>({
     trim: true,
     validate: { validator: isEmail, message: 'Please enter a valid email' }
   },
+  // Invitations made before guests existed have none: they are clients
+  role: {
+    type: String,
+    enum: ['client', 'guest'],
+    default: 'client',
+    required: true
+  },
   shootTitle: {
     type: String
   },

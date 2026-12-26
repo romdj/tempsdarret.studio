@@ -18,6 +18,7 @@ export const NotificationTemplates: CollectionConfig = {
       required: true,
       options: [
         { label: 'Magic Link', value: 'magic-link' },
+        { label: 'Guest Invitation', value: 'guest-invitation' },
         { label: 'Photos Ready', value: 'photos-ready' },
         { label: 'Shoot Update', value: 'shoot-update' },
         { label: 'Reminder', value: 'reminder' },

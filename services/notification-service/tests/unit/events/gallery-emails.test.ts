@@ -35,6 +35,17 @@ describe('Gallery emails', () => {
     expect(sent[0]?.content.html).toContain('Emma &amp; Louis');
   });
 
+  it('tells a guest who is sharing photos with them', async () => {
+    await handler.handleGuestInvited({
+      eventType: 'guest.invited', invitationId: 'i-1', shootId: 's-1', shootTitle: 'Emma & Louis',
+      guestEmail: 'aunt@example.com', invitedBy: 'emma@example.com',
+      magicLinkUrl: 'https://app/auth/magic-link/tok', expirationDate: '2026-07-24T12:00:00.000Z', timestamp
+    });
+    expect(sent[0]?.recipient.email).toBe('aunt@example.com');
+    expect(sent[0]?.content.subject).toBe('emma@example.com shared photos with you: Emma & Louis');
+    expect(sent[0]?.content.message).toContain('https://app/auth/magic-link/tok');
+  });
+
   it('sends the new link someone asked for, without claiming photos are ready', async () => {
     await handler.handleMagicLinkRequested({
       eventType: 'magic.link.requested', email: 'studio@example.com',

@@ -6,6 +6,7 @@ import { appConfig } from './config/app.config';
 import { dbConnection } from './config/database';
 import { EventPublisher } from './shared/messaging';
 import { GalleryService, fileProcessedEventSchema } from './services/gallery.service';
+import { guestEventHandlers } from './persistence/guests';
 import { PhotoRepository } from './persistence/photo.repository';
 import { createServer } from './server';
 
@@ -34,12 +35,13 @@ class ShootServiceApp {
       // Learn about photos from file-service, for the gallery
       const galleryService = new GalleryService(new PhotoRepository());
       this.consumer = new KafkaConsumer(kafka, appConfig.serviceName, {
+        ...guestEventHandlers,
         'file.processed': async (event) =>
           galleryService.handleFileProcessed(fileProcessedEventSchema.parse(event)),
         'file.deleted': async (event) =>
           galleryService.handleFileDeleted(z.object({ fileId: z.string() }).parse(event).fileId)
       });
-      await this.consumer.start(['files']);
+      await this.consumer.start(['files', 'invitations']);
 
       await this.fastify.listen({ port: config.port, host: '0.0.0.0' });
       // eslint-disable-next-line no-console

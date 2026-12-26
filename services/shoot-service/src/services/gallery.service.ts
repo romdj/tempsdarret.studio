@@ -14,9 +14,13 @@ export const fileProcessedEventSchema = z.object({
 });
 export type FileProcessedEvent = z.infer<typeof fileProcessedEventSchema>;
 
+export type GalleryViewer = 'photographer' | 'client' | 'guest';
+
 export interface Gallery {
   shoot: Pick<Shoot, 'id' | 'title' | 'status' | 'scheduledDate' | 'location'>;
-  photos: GalleryPhoto[];
+  /** What the page may offer: only a client or the photographer has favourites. */
+  viewer: GalleryViewer;
+  photos: (Omit<GalleryPhoto, 'isFavourite'> & { isFavourite?: boolean })[];
 }
 
 /**
@@ -38,8 +42,9 @@ export class GalleryService {
     await this.photoRepository.remove(fileId);
   }
 
-  async getGallery(shoot: Shoot): Promise<Gallery> {
+  async getGallery(shoot: Shoot, viewer: GalleryViewer): Promise<Gallery> {
     const { id, title, status, scheduledDate, location } = shoot;
+    const photos = await this.photoRepository.findByShoot(id);
     return {
       shoot: {
         id,
@@ -48,7 +53,11 @@ export class GalleryService {
         ...(scheduledDate && { scheduledDate }),
         ...(location !== undefined && { location })
       },
-      photos: await this.photoRepository.findByShoot(id)
+      viewer,
+      // The client's picks are theirs: guests do not see them
+      photos: viewer === 'guest'
+        ? photos.map(({ isFavourite: _hidden, ...photo }) => photo)
+        : photos
     };
   }
 

@@ -1,6 +1,7 @@
 import { describe, it, expect, beforeAll, afterAll, beforeEach } from 'vitest';
 import type { FastifyInstance } from 'fastify';
 import mongoose from 'mongoose';
+import { guestEventHandlers } from '../../src/persistence/guests.js';
 import { markDelivered } from '../../src/persistence/delivered-shoots.js';
 import { authHeaders } from '@tempsdarret/shared/auth/testing';
 
@@ -68,6 +69,27 @@ describe('File access', () => {
   it.each(['theirs', 'sidecar'])('hides the file %s', async (id) => {
     expect((await asClient(`/files/${id}`)).statusCode).toBe(404);
     expect((await asClient(`/files/${id}/download`)).statusCode).toBe(404);
+  });
+
+  it('gives a guest the web and print sizes only', async () => {
+    await guestEventHandlers['guest.invited']({ shootId: 'shoot-1', guestEmail: 'aunt@example.com' });
+    const headers = await authHeaders({ email: 'aunt@example.com', role: 'client', shootIds: [] });
+    const get = async (url: string): Promise<string> => {
+      const res = await app.inject({ url, headers });
+      return `${res.statusCode} ${res.json().error?.code}`;
+    };
+    // Allowed: these test records have no file on disk, which is a later step
+    expect(await get('/files/mine/download?resolution=high')).toBe('404 FILE_DATA_NOT_FOUND');
+
+    expect(await get('/files/mine/download')).toBe('404 FILE_NOT_FOUND');
+    expect(await get('/files/theirs/download?resolution=high')).toBe('404 FILE_NOT_FOUND');
+    expect(await get('/files/sidecar/download?resolution=high')).toBe('404 FILE_NOT_FOUND');
+    expect(await get('/files/mine')).toBe('404 FILE_NOT_FOUND');
+    expect(await get('/files?shootId=shoot-1')).toBe('403 FORBIDDEN');
+    const zip = await app.inject({
+      method: 'POST', url: '/files/archives', headers, payload: { shootId: 'shoot-1', type: 'jpeg' }
+    });
+    expect(zip.statusCode).toBe(403);
   });
 
   it('does not let a client delete photos', async () => {

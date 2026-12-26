@@ -19,6 +19,7 @@ import { NotificationEventHandler } from './events/NotificationEventHandler.js';
 import {
   invitationCreatedEventSchema,
   galleryReadyEventSchema,
+  guestInvitedEventSchema,
   magicLinkRequestedEventSchema,
   shootUpdatedEventSchema,
   magicLinkExpiringEventSchema
@@ -46,6 +47,7 @@ export async function startService(): Promise<{ stop: () => Promise<void> }> {
   const handlers: Record<string, EventHandler> = {
     'invitation.created': (event) => handler.handleInvitationCreated(invitationCreatedEventSchema.parse(event)),
     'gallery.ready': (event) => handler.handleGalleryReady(galleryReadyEventSchema.parse(event)),
+    'guest.invited': (event) => handler.handleGuestInvited(guestInvitedEventSchema.parse(event)),
     'magic.link.requested': (event) => handler.handleMagicLinkRequested(magicLinkRequestedEventSchema.parse(event)),
     'shoot.updated': (event) => handler.handleShootUpdated(shootUpdatedEventSchema.parse(event)),
     'magic.link.expiring': (event) => handler.handleMagicLinkExpiring(magicLinkExpiringEventSchema.parse(event))

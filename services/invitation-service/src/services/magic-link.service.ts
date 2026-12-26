@@ -9,10 +9,7 @@ import { InvitationRepository } from '../persistence/invitation.repository';
 import { MagicLinkRepository } from '../persistence/magic-link.repository';
 import { EventPublisher } from '../shared/messaging/event-publisher';
 import { hashMagicToken } from '../shared/utils/magic-token';
-import { MagicLinkMinter } from './magic-link-minter';
-
-// ADR-003: at most 3 links per minute for one address
-const MAX_LINKS_PER_MINUTE = 3;
+import { MagicLinkMinter, MAX_LINKS_PER_MINUTE } from './magic-link-minter';
 
 export class MagicLinkError extends Error {
   constructor(readonly code: MagicLinkErrorCode, message: string) {
@@ -81,12 +78,17 @@ export class MagicLinkService {
 
     // The click proves the address, so it opens every shoot of that client
     const { clientEmail, role, shootId } = magicLink;
-    const shootIds = role === 'client'
-      ? await this.invitationRepository.findShootIds(clientEmail)
-      : [];
+    const [shootIds, guestShootIds] = role === 'client'
+      ? await Promise.all([
+        this.invitationRepository.findShootIds(clientEmail, 'client'),
+        this.invitationRepository.findShootIds(clientEmail, 'guest')
+      ])
+      : [[], []];
+    // Guest access is not in the session: it can be withdrawn at any moment, so
+    // the services that show photos look it up on each request
     const session = await issueSession({ email: clientEmail, role, shootIds }, appConfig.sessionTtl);
 
-    return { success: true, clientEmail, role, shootId, shootIds, ...session };
+    return { success: true, clientEmail, role, shootId, shootIds, guestShootIds, ...session };
   }
 
   private async explainRefusal(hashedToken: string): Promise<MagicLinkError> {

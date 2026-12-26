@@ -90,12 +90,19 @@ export class InvitationService {
 
   // The photos are online: send a fresh link, the first one has likely expired.
   async handleShootDeliveredEvent(event: ShootDeliveredEvent): Promise<void> {
-    const { url } = await this.minter.mint(event.clientEmail, 'client', event.shootId);
+    const guests = await this.invitationRepository.findByShoot(event.shootId, 'guest');
+    for (const email of [event.clientEmail, ...guests.map((guest) => guest.clientEmail)]) {
+      await this.announceGallery(event, email);
+    }
+  }
+
+  private async announceGallery(event: ShootDeliveredEvent, email: string): Promise<void> {
+    const { url } = await this.minter.mint(email, 'client', event.shootId);
 
     await this.eventPublisher.publish('invitations', {
       eventType: 'gallery.ready',
       shootId: event.shootId,
-      clientEmail: event.clientEmail,
+      clientEmail: email,
       eventName: event.title,
       totalPhotoCount: event.totalPhotos,
       galleryUrl: url,

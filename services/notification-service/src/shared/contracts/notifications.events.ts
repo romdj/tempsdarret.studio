@@ -43,6 +43,20 @@ export const galleryReadyEventSchema = z.object({
 });
 export type GalleryReadyEvent = z.infer<typeof galleryReadyEventSchema>;
 
+// A client shares their gallery with family or a friend
+export const guestInvitedEventSchema = z.object({
+  eventType: z.literal('guest.invited'),
+  invitationId: z.string(),
+  shootId: z.string(),
+  shootTitle: z.string().optional(),
+  guestEmail: z.string(),
+  invitedBy: z.string(),
+  magicLinkUrl: z.string(),
+  expirationDate: z.string(),
+  timestamp: z.string()
+});
+export type GuestInvitedEvent = z.infer<typeof guestInvitedEventSchema>;
+
 // Someone asked for a new link; no shoot when it is the photographer signing in
 export const magicLinkRequestedEventSchema = z.object({
   eventType: z.literal('magic.link.requested'),
@@ -132,6 +146,7 @@ export interface InvitationSentEvent {
 export type ConsumedEvent =
   | InvitationCreatedEvent
   | GalleryReadyEvent
+  | GuestInvitedEvent
   | MagicLinkRequestedEvent
   | ShootUpdatedEvent
   | MagicLinkExpiringEvent;
@@ -146,6 +161,7 @@ export type PublishedEvent =
 export const CONSUMED_EVENT_TYPES = {
   INVITATION_CREATED: 'invitation.created',
   GALLERY_READY: 'gallery.ready',
+  GUEST_INVITED: 'guest.invited',
   MAGIC_LINK_REQUESTED: 'magic.link.requested',
   SHOOT_UPDATED: 'shoot.updated',
   MAGIC_LINK_EXPIRING: 'magic.link.expiring',

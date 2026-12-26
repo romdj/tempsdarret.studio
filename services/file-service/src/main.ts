@@ -14,6 +14,7 @@ import { createServer } from './server.js';
 import { FileHandlers, FileUploadMultipart } from './handlers/FileHandlers.js';
 import { parseMultipartBody } from './handlers/multipart-body.js';
 import type { CreateArchiveRequest, FileQuery } from './shared/contracts/files.api.js';
+import { guestEventHandlers } from './persistence/guests.js';
 import { markDelivered } from './persistence/delivered-shoots.js';
 import { FileService } from './services/FileService.js';
 import { StorageService } from './services/StorageService.js';
@@ -191,10 +192,11 @@ async function main(): Promise<void> {
     const { app: fastify, services } = await buildApp(eventPublisher);
 
     const consumer = new KafkaConsumer(kafka, 'file-service', {
+      ...guestEventHandlers,
       'shoot.delivered': async (event) =>
         markDelivered(z.object({ shootId: z.string() }).parse(event).shootId)
     });
-    await consumer.start(['shoots']);
+    await consumer.start(['shoots', 'invitations']);
 
     fastify.addHook('onClose', async () => {
       await consumer.stop();

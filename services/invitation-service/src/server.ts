@@ -1,7 +1,7 @@
 import fastify, { FastifyInstance } from 'fastify';
 import mongoose from 'mongoose';
 import { enforceAccess } from '@tempsdarret/shared/auth';
-import { MongoMemoryServer } from 'mongodb-memory-server';
+import type { MongoMemoryServer } from 'mongodb-memory-server';
 import { InvitationHandlers } from './handlers/invitation.handlers';
 import { MagicLinkHandlers } from './handlers/magic-link.handlers';
 import { InvitationService } from './services/invitation.service';
@@ -10,6 +10,8 @@ import { InvitationRepository } from './persistence/invitation.repository';
 import { MagicLinkRepository } from './persistence/magic-link.repository';
 import { EventPublisher } from './shared/messaging/event-publisher';
 import { registerInvitationRoutes } from './handlers/invitation.routes';
+import { GuestHandlers, registerGuestRoutes } from './handlers/guest.handlers';
+import { GuestService } from './services/guest.service';
 import { registerMagicLinkRoutes } from './handlers/magic-link.routes';
 
 /**
@@ -72,6 +74,9 @@ export async function createServer(
   );
 
   registerInvitationRoutes(app, new InvitationHandlers(invitationService));
+  registerGuestRoutes(app, new GuestHandlers(
+    new GuestService(invitationRepository, magicLinkRepository, eventPublisher)
+  ));
   registerMagicLinkRoutes(app, new MagicLinkHandlers(magicLinkService));
 
   if (memoryServer) {
@@ -92,6 +97,8 @@ async function connectMongo(
   }
 
   if (mongoUrl === 'memory') {
+    // Test-only dependency, absent from the production image
+    const { MongoMemoryServer } = await import('mongodb-memory-server');
     const memoryServer = await MongoMemoryServer.create();
     await mongoose.connect(memoryServer.getUri());
     return memoryServer;

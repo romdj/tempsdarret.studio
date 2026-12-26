@@ -1,7 +1,7 @@
 import fastify, { FastifyInstance } from 'fastify';
 import mongoose from 'mongoose';
 import { enforceAccess } from '@tempsdarret/shared/auth';
-import { MongoMemoryServer } from 'mongodb-memory-server';
+import type { MongoMemoryServer } from 'mongodb-memory-server';
 import { UserHandlers } from './handlers/user.handlers';
 import { UserService } from './services/user.service';
 import { UserRepository } from './persistence/user.repository';
@@ -81,6 +81,8 @@ async function connectMongo(
   }
 
   if (mongoUrl === 'memory') {
+    // Test-only dependency, absent from the production image
+    const { MongoMemoryServer } = await import('mongodb-memory-server');
     const memoryServer = await MongoMemoryServer.create();
     await mongoose.connect(memoryServer.getUri());
     return memoryServer;

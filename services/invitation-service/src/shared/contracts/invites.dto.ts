@@ -4,10 +4,16 @@ import { z } from 'zod';
 export const InvitationStatusSchema = z.enum(['pending', 'sent', 'expired', 'completed']);
 export type InvitationStatus = z.infer<typeof InvitationStatusSchema>;
 
+// A guest is family or a friend the client shares their gallery with
+export const InvitationRoleSchema = z.enum(['client', 'guest']);
+export type InvitationRole = z.infer<typeof InvitationRoleSchema>;
+
 export const InvitationSchema = z.object({
   id: z.string(),
   shootId: z.string(),
+  // The person invited, client or guest
   clientEmail: z.string().email(),
+  role: InvitationRoleSchema,
   shootTitle: z.string().optional(),
   status: InvitationStatusSchema,
   sentAt: z.date().optional(),
@@ -36,6 +42,19 @@ export const MagicLinkSchema = z.object({
   updatedAt: z.date()
 });
 export type MagicLink = z.infer<typeof MagicLinkSchema>;
+
+export const InviteGuestRequestSchema = z.object({
+  shootId: z.string(),
+  email: z.string().email().toLowerCase()
+});
+export type InviteGuestRequest = z.infer<typeof InviteGuestRequestSchema>;
+
+export interface Guest {
+  id: string;
+  shootId: string;
+  email: string;
+  invitedAt: Date;
+}
 
 export const CreateInvitationRequestSchema = z.object({
   shootId: z.string(),
@@ -85,7 +104,9 @@ export const AuthResponseSchema = z.object({
   clientEmail: z.string().email(),
   role: MagicLinkRoleSchema,
   shootId: z.string().optional(),
+  // Their own shoots, and those someone shared with them
   shootIds: z.array(z.string()),
+  guestShootIds: z.array(z.string()),
   accessToken: z.string(),
   expiresIn: z.number().int().positive()
 });
