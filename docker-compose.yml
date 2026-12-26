@@ -238,7 +238,7 @@ services:
       MONGODB_URI: mongodb://admin:admin_password@mongodb:27017/notification-service?authSource=admin
       KAFKA_BROKERS: kafka:9092
       REDIS_URL: redis://redis:6379
-      RESEND_API_KEY: ${RESEND_API_KEY:-your_resend_api_key}
+      RESEND_API_KEY: ${RESEND_API_KEY:-}
       PAYLOAD_SECRET: ${PAYLOAD_SECRET:-your_payload_secret}
     depends_on:
       mongodb:

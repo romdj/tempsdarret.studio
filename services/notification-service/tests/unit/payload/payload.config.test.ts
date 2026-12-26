@@ -39,6 +39,6 @@ describe('Payload Local API configuration', () => {
     const config = await pendingConfig;
 
     expect(config.secret).toBe('your-secret-here');
-    expect(mocks.mongooseAdapter).toHaveBeenCalledWith({ url: 'mongodb://localhost/notification-templates' });
+    expect(mocks.mongooseAdapter).toHaveBeenCalledWith({ url: 'mongodb://localhost:27017/tempsdarret-notifications' });
   });
 });
