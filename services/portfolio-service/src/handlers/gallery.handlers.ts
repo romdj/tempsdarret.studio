@@ -2,10 +2,16 @@ import { FastifyRequest, FastifyReply } from 'fastify';
 import { GalleryService } from '../services/gallery.service.js';
 import {
   CreateGalleryRequest,
+  Gallery,
   GalleryQuery,
   AddGalleryImagesRequest
 } from '@tempsdarret/shared/schemas/portfolio.schema';
 import { ZodError } from 'zod';
+
+// Client galleries are never public, published or not
+const isVisible = (gallery: Gallery, request: FastifyRequest): boolean =>
+  request.session?.role === 'photographer' ||
+  (gallery.isPublished && gallery.type !== 'client_gallery');
 
 export class GalleryHandlers {
   constructor(private readonly galleryService: GalleryService) {}
@@ -46,7 +52,7 @@ export class GalleryHandlers {
     try {
       const gallery = await this.galleryService.getGallery(request.params.galleryId);
 
-      if (gallery === null) {
+      if (gallery === null || !isVisible(gallery, request)) {
         return reply.code(404).send({
           code: 404,
           message: 'Gallery not found'
@@ -97,7 +103,10 @@ export class GalleryHandlers {
     reply: FastifyReply
   ): Promise<FastifyReply> {
     try {
-      const { galleries, total } = await this.galleryService.listGalleries(request.query);
+      const { galleries, total } = await this.galleryService.listGalleries({
+        ...request.query,
+        ...(request.session?.role !== 'photographer' && { publicOnly: true })
+      });
 
       const { page, limit } = request.query;
       const totalPages = Math.ceil(total / (limit ?? 20));
@@ -175,6 +184,11 @@ export class GalleryHandlers {
     reply: FastifyReply
   ): Promise<FastifyReply> {
     try {
+      const gallery = await this.galleryService.getGallery(request.params.galleryId);
+      if (gallery === null || !isVisible(gallery, request)) {
+        return reply.code(404).send({ code: 404, message: 'Gallery not found' });
+      }
+
       const images = await this.galleryService.getGalleryImages(request.params.galleryId);
 
       return reply.send({ data: images });

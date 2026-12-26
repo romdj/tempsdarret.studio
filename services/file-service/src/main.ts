@@ -12,6 +12,7 @@ import { config } from './config/index.js';
 import { createServer } from './server.js';
 import { FileHandlers, FileUploadMultipart } from './handlers/FileHandlers.js';
 import { parseMultipartBody } from './handlers/multipart-body.js';
+import type { CreateArchiveRequest, FileQuery } from './shared/contracts/files.api.js';
 import { FileService } from './services/FileService.js';
 import { StorageService } from './services/StorageService.js';
 import { ProcessingService } from './services/ProcessingService.js';
@@ -100,18 +101,18 @@ async function setupRoutes(
 ): Promise<void> {
   // File operations
   fastify.post<{ Body: FileUploadMultipart }>('/files', { preHandler: parseMultipartBody }, handlers.uploadFile.bind(handlers));
-  fastify.get('/files', handlers.listFiles.bind(handlers));
-  fastify.get('/files/:fileId', handlers.getFile.bind(handlers));
-  fastify.get('/files/:fileId/download', handlers.downloadFile.bind(handlers));
+  fastify.get<{ Querystring: FileQuery }>('/files', { config: { access: 'client' } }, handlers.listFiles.bind(handlers));
+  fastify.get<{ Params: { fileId: string } }>('/files/:fileId', { config: { access: 'client' } }, handlers.getFile.bind(handlers));
+  fastify.get<{ Params: { fileId: string }; Querystring: { resolution?: string } }>('/files/:fileId/download', { config: { access: 'client' } }, handlers.downloadFile.bind(handlers));
   fastify.delete('/files/:fileId', handlers.deleteFile.bind(handlers));
 
   // Archive operations
-  fastify.post('/files/archives', handlers.createArchive.bind(handlers));
-  fastify.get('/files/archives/:archiveId', handlers.getArchive.bind(handlers));
-  fastify.get('/files/archives/:archiveId/download', handlers.downloadArchive.bind(handlers));
+  fastify.post<{ Body: CreateArchiveRequest }>('/files/archives', { config: { access: 'client' } }, handlers.createArchive.bind(handlers));
+  fastify.get<{ Params: { archiveId: string } }>('/files/archives/:archiveId', { config: { access: 'client' } }, handlers.getArchive.bind(handlers));
+  fastify.get<{ Params: { archiveId: string } }>('/files/archives/:archiveId/download', { config: { access: 'client' } }, handlers.downloadArchive.bind(handlers));
 
   // Health check
-  fastify.get('/health', async () => ({
+  fastify.get('/health', { config: { access: 'public' } }, async () => ({
     status: 'healthy',
     service: 'file-service',
     timestamp: new Date().toISOString(),

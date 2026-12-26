@@ -28,6 +28,7 @@ export interface CreateArchiveRequest {
   shootId: string;
   type: ArchiveType;
   fileIds?: string[];
+  includePhotographerOnly?: boolean;
 }
 
 export interface ArchiveConfig {
@@ -74,7 +75,10 @@ export class ArchiveService {
       : await this.fileService.getFilesByShootId(request.shootId);
 
     // Filter files by archive type
-    files = this.filterFilesByType(files, request.type);
+    files = this.filterFilesByType(files, request.type)
+      // Ids come from the caller: never let them reach into another shoot
+      .filter(file => file.shootId === request.shootId)
+      .filter(file => request.includePhotographerOnly === true || !file.photographerOnly);
     
     if (files.length === 0) {
       throw new Error(`No files found for archive type: ${request.type}`);
@@ -97,6 +101,7 @@ export class ArchiveService {
       type: request.type,
       size: 0, // Will be updated when archive is completed
       downloadUrl: `/files/archives/${archiveId}/download`,
+      includesPhotographerOnly: files.some(file => file.photographerOnly),
       expiresAt,
       status: 'pending',
     });

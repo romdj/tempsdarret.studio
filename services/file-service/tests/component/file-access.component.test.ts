@@ -1,0 +1,75 @@
+import { describe, it, expect, beforeAll, afterAll, beforeEach } from 'vitest';
+import type { FastifyInstance } from 'fastify';
+import mongoose from 'mongoose';
+import { authHeaders } from '@tempsdarret/shared/auth/testing';
+
+/** What a signed-in client can and cannot reach. */
+describe('File access', () => {
+  let app: FastifyInstance;
+
+  beforeAll(async () => {
+    const { buildApp } = await import('../../src/main.js');
+    ({ app } = await buildApp());
+    await app.ready();
+  });
+
+  afterAll(async () => { await app?.close(); });
+
+  beforeEach(async () => {
+    const file = (id: string, shootId: string, extra = {}) => ({
+      _id: id, shootId, filename: `${id}.jpg`, type: 'jpeg', size: 1, mimeType: 'image/jpeg',
+      storagePath: `${id}.jpg`, processingStatus: 'completed', photographerOnly: false, ...extra
+    });
+    await mongoose.model('File').create([
+      file('mine', 'shoot-1'),
+      file('theirs', 'shoot-2'),
+      file('sidecar', 'shoot-1', { type: 'sidecar', photographerOnly: true })
+    ]);
+  });
+
+  const asClient = async (
+    url: string,
+    method: 'GET' | 'POST' | 'DELETE' = 'GET',
+    payload?: Record<string, unknown>
+  ) => app.inject({
+    url,
+    method,
+    payload,
+    headers: await authHeaders({ email: 'emma@example.com', role: 'client', shootIds: ['shoot-1'] })
+  });
+
+  it('refuses anyone who is not signed in', async () => {
+    for (const url of ['/files', '/files/mine', '/files/mine/download']) {
+      expect((await app.inject({ url })).statusCode).toBe(401);
+    }
+  });
+
+  it('shows a client the photos of their shoot, without editing files', async () => {
+    const res = await asClient('/files?shootId=shoot-1');
+    expect(res.json().data.map((file: { id: string }) => file.id)).toEqual(['mine']);
+  });
+
+  it('refuses a list that is not limited to one of their shoots', async () => {
+    expect((await asClient('/files')).statusCode).toBe(403);
+    expect((await asClient('/files?shootId=shoot-2')).statusCode).toBe(403);
+  });
+
+  it.each(['theirs', 'sidecar'])('hides the file %s', async (id) => {
+    expect((await asClient(`/files/${id}`)).statusCode).toBe(404);
+    expect((await asClient(`/files/${id}/download`)).statusCode).toBe(404);
+  });
+
+  it('does not let a client delete photos', async () => {
+    expect((await asClient('/files/mine', 'DELETE')).statusCode).toBe(403);
+  });
+
+  it('refuses an archive of another shoot, or of files smuggled in by id', async () => {
+    const other = await asClient('/files/archives', 'POST', { shootId: 'shoot-2', type: 'jpeg' });
+    expect(other.statusCode).toBe(403);
+
+    const smuggled = await asClient('/files/archives', 'POST', {
+      shootId: 'shoot-1', type: 'complete', fileIds: ['theirs', 'sidecar']
+    });
+    expect(smuggled.statusCode).toBe(400);
+  });
+});

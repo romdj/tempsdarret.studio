@@ -77,6 +77,7 @@ const archiveSchema = new Schema<ArchiveDocument>({
   },
   size: { type: Number, required: true, min: 0 },
   downloadUrl: { type: String, required: true },
+  includesPhotographerOnly: { type: Boolean, default: false },
   expiresAt: { type: Date, required: true, index: true },
   status: { 
     type: String, 
@@ -180,6 +181,7 @@ function transformArchiveDocument(doc: ArchiveDocument): ArchiveModel {
     type: doc.type,
     size: doc.size,
     downloadUrl: doc.downloadUrl,
+    includesPhotographerOnly: doc.includesPhotographerOnly,
     expiresAt: toISOString(doc.expiresAt),
     status: doc.status,
     createdAt: toISOString(doc.createdAt),

@@ -7,12 +7,15 @@
 
 import Fastify, { FastifyInstance } from 'fastify';
 import multipart from '@fastify/multipart';
+import { enforceAccess } from '@tempsdarret/shared/auth';
 
 export async function createServer(): Promise<FastifyInstance> {
   const fastify = Fastify({
     logger: true,
     bodyLimit: 1024 * 1024 * 1024, // 1GB for large file uploads
   });
+
+  enforceAccess(fastify);
 
   // Register multipart plugin for file uploads
   await fastify.register(multipart, {

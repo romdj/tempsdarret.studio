@@ -4,6 +4,7 @@
  */
 
 import { FastifyRequest, FastifyReply } from 'fastify';
+import { canAccessShoot, sessionOf, type Session } from '@tempsdarret/shared/auth';
 import { FileService } from '../services/FileService.js';
 import { ArchiveService } from '../services/ArchiveService.js';
 import {
@@ -31,6 +32,16 @@ export interface FileUploadMultipart {
 const isResolution = (value: string): value is Resolution =>
   value === 'original' || VARIANT_RESOLUTIONS.some((resolution) => resolution === value);
 
+// Editing files (sidecars, Photoshop projects) stay with the photographer
+const canAccessFile = (session: Session, file: FileModel): boolean =>
+  session.role === 'photographer' ||
+  (canAccessShoot(session, file.shootId) && !file.photographerOnly);
+
+// A photographer's archive may hold editing files, so clients cannot fetch it
+const canAccessArchive = (session: Session, archive: ArchiveModel): boolean =>
+  session.role === 'photographer' ||
+  (canAccessShoot(session, archive.shootId) && !archive.includesPhotographerOnly);
+
 export class FileHandlers {
   constructor(
     private readonly fileService: FileService,
@@ -42,12 +53,13 @@ export class FileHandlers {
    */
   async uploadFile(
     request: FastifyRequest<{ Body: FileUploadMultipart }>,
-    _reply: FastifyReply
+    reply: FastifyReply
   ): Promise<SuccessResponse<FileModel> | ApiError> {
     try {
       const { file, shootId, tags } = request.body;
 
       if (!file?.data) {
+        reply.code(400);
         return {
           success: false,
           error: {
@@ -70,6 +82,7 @@ export class FileHandlers {
         data: fileModel,
       };
     } catch (error) {
+      reply.code(500);
       return {
         success: false,
         error: {
@@ -85,10 +98,19 @@ export class FileHandlers {
    */
   async listFiles(
     request: FastifyRequest<{ Querystring: FileQuery }>,
-    _reply: FastifyReply
+    reply: FastifyReply
   ): Promise<PaginatedResponse<FileModel> | ApiError> {
     try {
-      const query = request.query;
+      const session = sessionOf(request);
+      const isClient = session.role === 'client';
+      if (isClient && !canAccessShoot(session, request.query.shootId ?? '')) {
+        reply.code(403);
+        return {
+          success: false,
+          error: { code: 'FORBIDDEN', message: 'Ask for one of your own shoots' },
+        };
+      }
+      const query = isClient ? { ...request.query, photographerOnly: false } : request.query;
       const result = await this.fileService.listFiles(query);
 
       return {
@@ -97,6 +119,7 @@ export class FileHandlers {
         pagination: result.pagination,
       };
     } catch (error) {
+      reply.code(500);
       return {
         success: false,
         error: {
@@ -112,13 +135,14 @@ export class FileHandlers {
    */
   async getFile(
     request: FastifyRequest<{ Params: { fileId: string } }>,
-    _reply: FastifyReply
+    reply: FastifyReply
   ): Promise<SuccessResponse<FileModel> | ApiError> {
     try {
       const { fileId } = request.params;
       const file = await this.fileService.getFileById(fileId);
 
-      if (!file) {
+      if (!file || !canAccessFile(sessionOf(request), file)) {
+        reply.code(404);
         return {
           success: false,
           error: {
@@ -133,6 +157,7 @@ export class FileHandlers {
         data: file,
       };
     } catch (error) {
+      reply.code(500);
       return {
         success: false,
         error: {
@@ -167,7 +192,7 @@ export class FileHandlers {
       }
       const file = await this.fileService.getFileById(fileId);
 
-      if (!file) {
+      if (!file || !canAccessFile(sessionOf(request), file)) {
         reply.code(404).send({
           success: false,
           error: {
@@ -245,7 +270,7 @@ export class FileHandlers {
    */
   async deleteFile(
     request: FastifyRequest<{ Params: { fileId: string } }>,
-    _reply: FastifyReply
+    reply: FastifyReply
   ): Promise<SuccessResponse<{ deleted: boolean }> | ApiError> {
     try {
       const { fileId } = request.params;
@@ -256,6 +281,7 @@ export class FileHandlers {
         data: { deleted },
       };
     } catch (error) {
+      reply.code(500);
       return {
         success: false,
         error: {
@@ -271,15 +297,24 @@ export class FileHandlers {
    */
   async createArchive(
     request: FastifyRequest<{ Body: CreateArchiveRequest }>,
-    _reply: FastifyReply
+    reply: FastifyReply
   ): Promise<SuccessResponse<ArchiveModel> | ApiError> {
     try {
       const { shootId, type, fileIds } = request.body;
+      const session = sessionOf(request);
+      if (!canAccessShoot(session, shootId)) {
+        reply.code(403);
+        return {
+          success: false,
+          error: { code: 'FORBIDDEN', message: 'Ask for one of your own shoots' },
+        };
+      }
       
       const archive = await this.archiveService.createArchive({
         shootId,
         type,
         fileIds,
+        includePhotographerOnly: session.role === 'photographer',
       });
 
       return {
@@ -287,6 +322,7 @@ export class FileHandlers {
         data: archive,
       };
     } catch (error) {
+      reply.code(400);
       return {
         success: false,
         error: {
@@ -302,13 +338,14 @@ export class FileHandlers {
    */
   async getArchive(
     request: FastifyRequest<{ Params: { archiveId: string } }>,
-    _reply: FastifyReply
+    reply: FastifyReply
   ): Promise<SuccessResponse<ArchiveModel> | ApiError> {
     try {
       const { archiveId } = request.params;
       const archive = await this.archiveService.getArchiveById(archiveId);
 
-      if (!archive) {
+      if (!archive || !canAccessArchive(sessionOf(request), archive)) {
+        reply.code(404);
         return {
           success: false,
           error: {
@@ -323,6 +360,7 @@ export class FileHandlers {
         data: archive,
       };
     } catch (error) {
+      reply.code(500);
       return {
         success: false,
         error: {
@@ -345,7 +383,7 @@ export class FileHandlers {
       const { archiveId } = request.params;
       const archive = await this.archiveService.getArchiveById(archiveId);
 
-      if (archive?.status !== 'completed') {
+      if (archive?.status !== 'completed' || !canAccessArchive(sessionOf(request), archive)) {
         reply.code(404).send({
           success: false,
           error: {

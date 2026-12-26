@@ -1,3 +1,4 @@
+import { signIn } from '@tempsdarret/shared/auth/testing';
 import { describe, it, expect, beforeAll, afterAll, afterEach } from 'vitest';
 import { FastifyInstance } from 'fastify';
 import mongoose from 'mongoose';
@@ -15,6 +16,7 @@ describe('Invitation Service Component', () => {
   beforeAll(async () => {
     app = await createServer({ logger: false, mongoUrl: 'memory' });
     await app.ready();
+    await signIn(app);
   });
 
   afterAll(async () => {

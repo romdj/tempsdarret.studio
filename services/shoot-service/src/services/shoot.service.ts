@@ -46,7 +46,7 @@ export class ShootService {
     return updatedShoot ? updatedShoot.toJSON() as unknown as Shoot : null;
   }
 
-  async listShoots(query: ShootQuery): Promise<{
+  async listShoots(query: ShootQuery, onlyIds?: string[]): Promise<{
     shoots: Shoot[];
     total: number;
     page: number;
@@ -56,7 +56,7 @@ export class ShootService {
     // Validate query parameters (also resolves paging defaults)
     const validatedQuery = ShootQuerySchema.parse(query);
 
-    const { shoots, total } = await this.shootRepository.findMany(validatedQuery);
+    const { shoots, total } = await this.shootRepository.findMany(validatedQuery, onlyIds);
 
     return {
       shoots: shoots.map(shoot => shoot.toJSON() as unknown as Shoot),

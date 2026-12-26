@@ -33,6 +33,7 @@ const createMockRequest = (params?: any, query?: any, body?: any, headers?: any)
   query: query || {},
   body: body || {},
   headers: headers || {},
+  session: { email: 'studio@example.com', role: 'photographer', shootIds: [] },
 });
 
 const createMockReply = () => {

@@ -1,5 +1,6 @@
 import Fastify, { FastifyInstance } from 'fastify';
 import mongoose from 'mongoose';
+import { enforceAccess } from '@tempsdarret/shared/auth';
 import { MongoMemoryServer } from 'mongodb-memory-server';
 import { EventPublisherPort } from './shared/messaging';
 import { ShootService } from './services/shoot.service';
@@ -42,6 +43,7 @@ export async function createServer(
   options: CreateServerOptions = {}
 ): Promise<FastifyInstance> {
   const fastify = Fastify({ logger: options.logger ?? false });
+  enforceAccess(fastify);
 
   const memoryServer = await connectMongo(options.mongoUrl);
 

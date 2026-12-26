@@ -1,3 +1,4 @@
+import { authHeaders } from '@tempsdarret/shared/auth/testing';
 import { describe, it, expect, beforeAll, afterAll, beforeEach, vi } from 'vitest';
 import { ShootServiceApp } from '../../src/main';
 import { setupComponentTests, teardownComponentTests, getComponentTestContext } from './component-setup';
@@ -33,7 +34,8 @@ describe('Shoot Service Component Tests', () => {
     const port = typeof address === 'object' && address ? address.port : 3001;
     
     // Create supertest agent
-    request = supertest(`http://localhost:${port}`);
+    request = supertest.agent(`http://localhost:${port}`);
+    request.set(await authHeaders());
 
     // Setup event consumer to verify event publishing
     eventConsumer = context.kafka.consumer({ groupId: 'component-test-consumer' });

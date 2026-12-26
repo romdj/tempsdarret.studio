@@ -164,7 +164,7 @@ describe('ShootService', () => {
 
       const result = await shootService.listShoots(query);
 
-      expect(mockShootRepository.findMany).toHaveBeenCalledWith(query);
+      expect(mockShootRepository.findMany).toHaveBeenCalledWith(query, undefined);
       expect(result).toEqual({
         shoots: [{ id: 'shoot_1', title: 'Shoot 1' }],
         total: 1,

@@ -1,14 +1,8 @@
 import { FastifyRequest, FastifyReply } from 'fastify';
+import { TokenParams, TokenQuery } from './magic-link.params';
 import { MagicLinkService } from '../services/magic-link.service';
 import { MagicLinkValidationRequestSchema } from '../shared/contracts/invites.dto';
 
-interface TokenParams {
-  token: string;
-}
-
-interface TokenQuery {
-  shootId?: string;
-}
 
 export class MagicLinkHandlers {
   constructor(private readonly magicLinkService: MagicLinkService) {}

@@ -11,6 +11,11 @@ import {
 } from '@tempsdarret/shared/schemas/portfolio.schema';
 import { generateGalleryId, generateGalleryImageId } from '../shared/utils/id.js';
 
+export type GalleryListQuery = GalleryQuery & {
+  /** Only what a visitor who is not signed in may see */
+  publicOnly?: boolean;
+};
+
 export class GalleryRepository {
   async create(galleryData: CreateGalleryRequest): Promise<IGalleryDocument> {
     const galleryDoc = new GalleryModel({
@@ -33,12 +38,16 @@ export class GalleryRepository {
     ).exec();
   }
 
-  async findMany(query: GalleryQuery): Promise<{ galleries: IGalleryDocument[], total: number }> {
+  async findMany(query: GalleryListQuery): Promise<{ galleries: IGalleryDocument[], total: number }> {
     const filter = {
       ...(query.portfolioId && { portfolioId: query.portfolioId }),
       ...(query.shootId && { shootId: query.shootId }),
       ...(query.type && { type: query.type }),
-      ...(query.isPublished !== undefined && { isPublished: query.isPublished })
+      ...(query.isPublished !== undefined && { isPublished: query.isPublished }),
+      ...(query.publicOnly && {
+        isPublished: true,
+        type: query.type && query.type !== 'client_gallery' ? query.type : { $ne: 'client_gallery' }
+      })
     };
 
     const skip = ((query.page ?? 1) - 1) * (query.limit ?? 20);

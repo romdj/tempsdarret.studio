@@ -1,3 +1,4 @@
+import { signIn } from '@tempsdarret/shared/auth/testing';
 import { describe, it, expect, beforeAll, afterAll, vi } from 'vitest';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -50,6 +51,7 @@ describe('File upload over HTTP', () => {
       disconnect: async () => undefined
     }));
     await app.ready();
+    await signIn(app);
   });
 
   afterAll(async () => {

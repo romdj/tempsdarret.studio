@@ -65,6 +65,7 @@ export interface CreateArchiveRequest {
 
 export interface ArchiveModel {
   id: string;
+  includesPhotographerOnly: boolean;
   shootId: string;
   type: ArchiveType;
   size: number;
