@@ -7,6 +7,7 @@ export const UserRoleSchema = z.enum(['photographer', 'client', 'guest']);
 // Maps to TypeSpec User model from user-service.tsp
 export const UserSchema = z.object({
   id: z.string(),
+  studioId: z.string().min(1),
   email: EmailSchema,
   name: z.string().min(1).max(100),
   role: UserRoleSchema,

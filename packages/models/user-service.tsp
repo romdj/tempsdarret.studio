@@ -18,6 +18,9 @@ model User {
   @doc("Unique user identifier")
   id: string;
   
+  @doc("Studio this record belongs to; the same person may have one per studio")
+  studioId: string;
+  
   @doc("User email address")
   @format("email")
   email: string;

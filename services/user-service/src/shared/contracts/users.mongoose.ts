@@ -15,10 +15,10 @@ export interface UserDocument extends Omit<User, 'id' | 'createdAt' | 'updatedAt
 
 // User mongoose schema
 const userSchema = new Schema<UserDocument>({
+  studioId: { type: String, required: true },
   email: {
     type: String,
     required: true,
-    unique: true,
     lowercase: true,
     trim: true,
     validate: { validator: isEmail, message: 'Please enter a valid email' }
@@ -65,7 +65,7 @@ const userSchema = new Schema<UserDocument>({
 });
 
 // Indexes for query performance
-userSchema.index({ email: 1 });
+userSchema.index({ studioId: 1, email: 1 }, { unique: true });
 userSchema.index({ role: 1 });
 userSchema.index({ isActive: 1 });
 userSchema.index({ createdAt: -1 });

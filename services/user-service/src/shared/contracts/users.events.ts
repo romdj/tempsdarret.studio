@@ -3,6 +3,7 @@
 // Shoot context carried forward from shoot.created so downstream services
 // (invite, notification) can compose the invitation without direct calls.
 export interface ShootContext {
+  studioId: string;
   shootId?: string;
   shootTitle?: string;
   eventDate?: string;
@@ -43,6 +44,7 @@ export interface UserVerifiedEvent extends ShootContext {
 
 // Incoming events from other services
 export interface ShootCreatedEvent {
+  studioId: string;
   eventType: 'shoot.created';
   shootId: string;
   clientEmail: string;

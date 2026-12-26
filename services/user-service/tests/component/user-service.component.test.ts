@@ -1,4 +1,4 @@
-import { signIn } from '@tempsdarret/shared/auth/testing';
+import { authHeaders, signIn } from '@tempsdarret/shared/auth/testing';
 import { describe, it, expect, beforeAll, afterAll, afterEach } from 'vitest';
 import { FastifyInstance } from 'fastify';
 import mongoose from 'mongoose';
@@ -34,6 +34,23 @@ describe('User Service Component', () => {
     email: `client-${Date.now()}-${Math.random().toString(16).slice(2)}@example.com`,
     name: 'Component Test User',
     role: 'client' as const
+  });
+
+  it('isolates records and allows the same email in another studio', async () => {
+    const payload = { ...newUser(), studioId: 'b' };
+    const first = (await app.inject({ method: 'POST', url: '/users', payload })).json().data;
+    expect(first.studioId).toBe('tempsdarret');
+    const url = `/users/${first.id}`;
+    const headers = await authHeaders({ studioId: 'b' });
+    expect((await app.inject({ url: '/users', headers })).json()).toMatchObject({ data: [], meta: { total: 0 } });
+    expect((await app.inject({ url, headers })).statusCode).toBe(404);
+    expect((await app.inject({ method: 'PATCH', url, headers, payload: { name: 'Other' } })).statusCode).toBe(404);
+    expect((await app.inject({ method: 'DELETE', url, headers })).statusCode).toBe(404);
+    const second = await app.inject({ method: 'POST', url: '/users', headers, payload });
+    expect(second.statusCode).toBe(201);
+    expect(second.json().data).toMatchObject({ studioId: 'b', email: payload.email });
+    expect(second.json().data.id).not.toBe(first.id);
+    expect((await app.inject({ url })).json().data).toEqual(first);
   });
 
   it('GET /health reports a valid status', async () => {

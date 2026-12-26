@@ -3,6 +3,7 @@ import { User, CreateUserRequest, UpdateUserRequest } from '../shared/contracts/
 import { UserModel, UserDocument } from '../shared/contracts/users.mongoose';
 
 export interface UserListOptions {
+  studioId: string;
   role?: string;
   isActive?: boolean;
   search?: string;
@@ -11,37 +12,38 @@ export interface UserListOptions {
 }
 
 export interface UserCountOptions {
+  studioId: string;
   role?: string;
   isActive?: boolean;
   search?: string;
 }
 
 export class UserRepository {
-  async create(data: CreateUserRequest): Promise<User> {
+  async create(data: CreateUserRequest & { studioId: string }): Promise<User> {
     const user = new UserModel(data);
     const savedUser = await user.save();
     return this.documentToUser(savedUser);
   }
 
-  async findById(id: string): Promise<User | null> {
+  async findById(id: string, studioId: string): Promise<User | null> {
     // A malformed id is simply an id no user can have — treat it as not found
     // rather than letting Mongoose throw a CastError.
     if (!Types.ObjectId.isValid(id)) {
       return null;
     }
 
-    const user = await UserModel.findById(id);
+    const user = await UserModel.findOne({ _id: id, studioId });
     return user ? this.documentToUser(user) : null;
   }
 
-  async findByEmail(email: string): Promise<User | null> {
-    const user = await UserModel.findOne({ email: email.toLowerCase() });
+  async findByEmail(email: string, studioId: string): Promise<User | null> {
+    const user = await UserModel.findOne({ studioId, email: email.toLowerCase() });
     return user ? this.documentToUser(user) : null;
   }
 
-  async update(id: string, data: UpdateUserRequest): Promise<User> {
-    const updatedUser = await UserModel.findByIdAndUpdate(
-      id, 
+  async update(id: string, data: UpdateUserRequest, studioId: string): Promise<User> {
+    const updatedUser = await UserModel.findOneAndUpdate(
+      { _id: id, studioId },
       { ...data, updatedAt: new Date() }, 
       { new: true }
     );
@@ -54,7 +56,7 @@ export class UserRepository {
   }
 
   async list(options: UserListOptions): Promise<User[]> {
-    const filter: Record<string, unknown> = {};
+    const filter: Record<string, unknown> = { studioId: options.studioId };
 
     // Apply filters
     if (options.role) {
@@ -84,7 +86,7 @@ export class UserRepository {
   }
 
   async count(options: UserCountOptions): Promise<number> {
-    const filter: Record<string, unknown> = {};
+    const filter: Record<string, unknown> = { studioId: options.studioId };
 
     // Apply same filters as list
     if (options.role) {
@@ -104,14 +106,15 @@ export class UserRepository {
     return UserModel.countDocuments(filter);
   }
 
-  async delete(id: string): Promise<boolean> {
-    const result = await UserModel.findByIdAndDelete(id);
+  async delete(id: string, studioId: string): Promise<boolean> {
+    const result = await UserModel.findOneAndDelete({ _id: id, studioId });
     return result !== null;
   }
 
   private documentToUser(doc: UserDocument): User {
     return {
       id: doc._id.toString(),
+      studioId: doc.studioId,
       email: doc.email,
       name: doc.name,
       role: doc.role,

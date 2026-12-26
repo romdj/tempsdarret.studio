@@ -1,3 +1,4 @@
+import { sessionOf } from '@tempsdarret/shared/auth';
 import { FastifyRequest, FastifyReply } from 'fastify';
 import { ZodError } from 'zod';
 import { UserService } from '../services/user.service';
@@ -12,6 +13,14 @@ import {
 
 interface UserParams {
   userId: string;
+}
+
+function studioOf(request: FastifyRequest): string {
+  const { studioId } = sessionOf(request);
+  if (!studioId) {
+    throw new Error('Photographer session requires a studio');
+  }
+  return studioId;
 }
 
 export class UserHandlers {
@@ -35,7 +44,7 @@ export class UserHandlers {
       // Validate request body against schema
       const validatedData = CreateUserRequestSchema.parse(request.body);
 
-      const user = await this.userService.createUser(validatedData);
+      const user = await this.userService.createUser(validatedData, studioOf(request));
 
       return reply.code(201).send({
         data: user,
@@ -84,7 +93,7 @@ export class UserHandlers {
       // Validate and parse query parameters
       const validatedQuery = UserQuerySchema.parse(request.query);
 
-      const result = await this.userService.listUsers(validatedQuery);
+      const result = await this.userService.listUsers(validatedQuery, studioOf(request));
 
       return reply.code(200).send({
         data: result.users,
@@ -128,7 +137,7 @@ export class UserHandlers {
   ): Promise<FastifyReply> {
     try {
       const { userId } = request.params;
-      const user = await this.userService.getUser(userId);
+      const user = await this.userService.getUser(userId, studioOf(request));
 
       if (!user) {
         return reply.code(404).send({
@@ -167,7 +176,7 @@ export class UserHandlers {
       const { userId } = request.params;
       const validatedData = UpdateUserRequestSchema.parse(request.body);
 
-      const user = await this.userService.updateUser(userId, validatedData);
+      const user = await this.userService.updateUser(userId, validatedData, studioOf(request));
 
       return reply.code(200).send({
         data: user,
@@ -214,7 +223,7 @@ export class UserHandlers {
   ): Promise<FastifyReply> {
     try {
       const { userId } = request.params;
-      const user = await this.userService.deactivateUser(userId);
+      const user = await this.userService.deactivateUser(userId, studioOf(request));
 
       return reply.code(200).send({
         data: user,

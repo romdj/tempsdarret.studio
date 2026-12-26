@@ -4,7 +4,7 @@ import {
   UpdateUserRequest,
   UserQuery
 } from '../shared/contracts/users.dto';
-import { UserRepository } from '../persistence/user.repository';
+import { UserRepository, UserCountOptions } from '../persistence/user.repository';
 import { EventPublisher } from '../shared/messaging/event-publisher';
 import { z } from 'zod';
 
@@ -12,6 +12,7 @@ import { z } from 'zod';
 // (schema.parse) rather than cast; the type is inferred from the schema.
 export const shootCreatedEventSchema = z.object({
   eventType: z.literal('shoot.created'),
+  studioId: z.string().min(1),
   shootId: z.string(),
   clientEmail: z.string(),
   photographerId: z.string(),
@@ -35,19 +36,20 @@ export class UserService {
     private readonly eventPublisher: EventPublisher
   ) {}
 
-  async createUser(request: CreateUserRequest): Promise<User> {
+  async createUser(request: CreateUserRequest, studioId: string): Promise<User> {
     // Check if user already exists
-    const existingUser = await this.userRepository.findByEmail(request.email);
+    const existingUser = await this.userRepository.findByEmail(request.email, studioId);
     if (existingUser) {
       throw new Error('User already exists');
     }
 
     // Create the user
-    const user = await this.userRepository.create(request);
+    const user = await this.userRepository.create({ ...request, studioId });
 
     // Publish user.created event
     await this.eventPublisher.publish('users', {
       eventType: 'user.created',
+      studioId,
       userId: user.id,
       email: user.email,
       role: user.role,
@@ -58,13 +60,13 @@ export class UserService {
     return user;
   }
 
-  async listUsers(query: UserQuery): Promise<UserListResult> {
+  async listUsers(query: UserQuery, studioId: string): Promise<UserListResult> {
     // Apply default values
     const page = query.page ?? 1;
     const limit = query.limit ?? 20;
 
     // Build filter object
-    const filter: Record<string, unknown> = {};
+    const filter: UserCountOptions = { studioId };
     if (query.role) {
       filter['role'] = query.role;
     }
@@ -92,19 +94,19 @@ export class UserService {
     };
   }
 
-  async getUser(userId: string): Promise<User | null> {
-    return this.userRepository.findById(userId);
+  async getUser(userId: string, studioId: string): Promise<User | null> {
+    return this.userRepository.findById(userId, studioId);
   }
 
-  async updateUser(userId: string, request: UpdateUserRequest): Promise<User> {
+  async updateUser(userId: string, request: UpdateUserRequest, studioId: string): Promise<User> {
     // Check if user exists
-    const existingUser = await this.userRepository.findById(userId);
+    const existingUser = await this.userRepository.findById(userId, studioId);
     if (!existingUser) {
       throw new Error('User not found');
     }
 
     // Update the user
-    const updatedUser = await this.userRepository.update(userId, request);
+    const updatedUser = await this.userRepository.update(userId, request, studioId);
 
     // Publish user.updated event
     await this.eventPublisher.publish('users', {
@@ -117,15 +119,15 @@ export class UserService {
     return updatedUser;
   }
 
-  async deactivateUser(userId: string): Promise<User> {
+  async deactivateUser(userId: string, studioId: string): Promise<User> {
     // Check if user exists
-    const existingUser = await this.userRepository.findById(userId);
+    const existingUser = await this.userRepository.findById(userId, studioId);
     if (!existingUser) {
       throw new Error('User not found');
     }
 
     // Deactivate by setting isActive to false
-    const deactivatedUser = await this.userRepository.update(userId, { isActive: false });
+    const deactivatedUser = await this.userRepository.update(userId, { isActive: false }, studioId);
 
     // Publish user.deactivated event
     await this.eventPublisher.publish('users', {
@@ -137,13 +139,13 @@ export class UserService {
     return deactivatedUser;
   }
 
-  async findUserByEmail(email: string): Promise<User | null> {
-    return this.userRepository.findByEmail(email);
+  async findUserByEmail(email: string, studioId: string): Promise<User | null> {
+    return this.userRepository.findByEmail(email, studioId);
   }
 
-  private async findPhotographerSafely(photographerId: string): Promise<User | null> {
+  private async findPhotographerSafely(photographerId: string, studioId: string): Promise<User | null> {
     try {
-      return await this.userRepository.findById(photographerId);
+      return await this.userRepository.findById(photographerId, studioId);
     } catch {
       // e.g. photographerId is not a valid ObjectId — treat as not found
       return null;
@@ -159,9 +161,10 @@ export class UserService {
     // Resolve photographer details (user-service owns user data). Best-effort:
     // a missing or malformed photographerId must not fail the whole event, so
     // enrichment fields are simply left undefined when the lookup can't resolve.
-    const photographer = await this.findPhotographerSafely(event.photographerId);
+    const photographer = await this.findPhotographerSafely(event.photographerId, event.studioId);
 
     const shootContext = {
+      studioId: event.studioId,
       shootId: event.shootId,
       shootTitle: event.title,
       eventDate: event.scheduledDate,
@@ -171,7 +174,7 @@ export class UserService {
     };
 
     // Check if client user already exists
-    let user = await this.userRepository.findByEmail(event.clientEmail);
+    let user = await this.userRepository.findByEmail(event.clientEmail, event.studioId);
 
     if (user) {
       // User exists - publish enriched user.verified event
@@ -192,7 +195,7 @@ export class UserService {
         role: 'client'
       };
 
-      user = await this.userRepository.create(createRequest);
+      user = await this.userRepository.create({ ...createRequest, studioId: event.studioId });
 
       // Publish enriched user.created event with shoot context
       await this.eventPublisher.publish('users', {

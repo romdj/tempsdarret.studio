@@ -1,11 +1,12 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import type { MockedObject } from 'vitest';
-import { UserService, ShootCreatedEvent } from './user.service';
+import { UserService, ShootCreatedEvent, shootCreatedEventSchema } from './user.service';
 import { UserRepository } from '../persistence/user.repository';
 import { EventPublisher } from '../shared/messaging/event-publisher';
 import { User } from '../shared/contracts/users.dto';
 
 const photographer: User = {
+  studioId: 'a',
   id: 'photographer_1',
   email: 'jane.photographer@example.com',
   name: 'Jane Photographer',
@@ -16,6 +17,7 @@ const photographer: User = {
 };
 
 const clientUser: User = {
+  studioId: 'a',
   id: 'user_client_1',
   email: 'client@example.com',
   name: 'client@example.com',
@@ -26,6 +28,7 @@ const clientUser: User = {
 };
 
 const shootEvent: ShootCreatedEvent = {
+  studioId: 'a',
   eventType: 'shoot.created',
   shootId: 'shoot_abc123',
   clientEmail: 'client@example.com',
@@ -60,6 +63,10 @@ describe('UserService.handleShootCreatedEvent — event enrichment', () => {
     userService = new UserService(repo, publisher);
   });
 
+  it('rejects a shoot without a studio', () => {
+    expect(shootCreatedEventSchema.safeParse({ ...shootEvent, studioId: undefined }).success).toBe(false);
+  });
+
   it('enriches user.created with shoot details and photographer info for a new client', async () => {
     repo.findByEmail.mockResolvedValue(null);         // client does not exist yet
     repo.create.mockResolvedValue(clientUser);
@@ -67,11 +74,12 @@ describe('UserService.handleShootCreatedEvent — event enrichment', () => {
 
     await userService.handleShootCreatedEvent(shootEvent);
 
-    expect(repo.findById).toHaveBeenCalledWith('photographer_1');
+    expect(repo.findById).toHaveBeenCalledWith('photographer_1', 'a');
     expect(publisher.publish).toHaveBeenCalledWith(
       'users',
       expect.objectContaining({
         eventType: 'user.created',
+        studioId: 'a',
         userId: 'user_client_1',
         email: 'client@example.com',
         shootId: 'shoot_abc123',
@@ -95,6 +103,7 @@ describe('UserService.handleShootCreatedEvent — event enrichment', () => {
       'users',
       expect.objectContaining({
         eventType: 'user.verified',
+        studioId: 'a',
         userId: 'user_client_1',
         email: 'client@example.com',
         shootId: 'shoot_abc123',

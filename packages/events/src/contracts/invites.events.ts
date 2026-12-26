@@ -4,6 +4,7 @@
  */
 
 export interface InvitationCreatedEvent {
+  studioId: string;
   eventType: 'invitation.created';
   invitationId: string;
   shootId: string;

@@ -310,6 +310,8 @@ components:
       type: object
       description: Generated from UserCreatedEvent TypeScript interface
       properties:
+        studioId:
+          type: string
         eventType:
           type: string
           enum:
@@ -335,6 +337,7 @@ components:
           format: date-time
       required:
         - eventType
+        - studioId
         - userId
         - email
         - name
@@ -382,6 +385,8 @@ components:
       type: object
       description: Generated from UserVerifiedEvent TypeScript interface
       properties:
+        studioId:
+          type: string
         eventType:
           type: string
           enum:
@@ -398,6 +403,7 @@ components:
           format: date-time
       required:
         - eventType
+        - studioId
         - userId
         - email
         - shootId
@@ -406,6 +412,8 @@ components:
       type: object
       description: Generated from InvitationCreatedEvent TypeScript interface
       properties:
+        studioId:
+          type: string
         eventType:
           type: string
           enum:
@@ -425,6 +433,7 @@ components:
           format: date-time
       required:
         - eventType
+        - studioId
         - invitationId
         - shootId
         - clientEmail
