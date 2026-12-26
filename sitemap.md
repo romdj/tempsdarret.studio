@@ -5,14 +5,16 @@ Addresses are written without their language prefix: see [Language](#language).
 
 ## Labo, the engine
 
-Labo is the backbone that every tempsdarret.studio site relies on. It serves Temps d'Arrêt first. It
-can also serve other photographers, for their own shoots and their own clients.
+Labo is the internal engine that tempsdarret.studio relies on. It has no site or address of its own.
+
+Opening it to other photographers will be looked at again after a few real shoots delivered with it,
+and once two or three photographers say they would pay for it.
 
 | Part | Tag | Role |
 |---|---|---|
 | Accounts | `#be-user-service` | Who is the photographer, who is a client, what each may see |
 | Links by e-mail | `#be-invitation-service` | Entry to a gallery without a password |
-| Shoots | `#be-shoot-service` | Each shoot, its clients and its gallery |
+| Shoots | `#be-shoot-service` | Each shoot belongs to a studio, with its clients and its gallery |
 | Files | `#be-file-service` | Images in several sizes, raw files, downloads |
 | Portfolio | `#be-portfolio-service` | The images chosen for the public site |
 | Messages | `#be-notification-service` | Invitations and other e-mails |
@@ -64,23 +66,6 @@ For the photographer.
 | Clients | `/clients` | `#fe-clients` | After v1 |
 | Public portfolio | `/portfolio-editor` | `#fe-portfolio-editor` | After v1. Choose what the site shows |
 | Messages | `/messages` | `#fe-messages` | Technical tool, to take out of the menu |
-
-## Other photographers
-
-At `labo.tempsdarret.studio`, linked from the footer of the public site. After v1.
-
-| Page | Address | Tag | Notes |
-|---|---|---|---|
-| Labo home | `/` | `#fe-labo-home` | |
-| How it works | `/how-it-works` | `#fe-labo-how` | From upload to the gallery their client opens |
-| Pricing | `/pricing` | `#fe-labo-pricing` | |
-| Sign up | `/signup` | `#fe-labo-signup` | |
-| Log in | `/login` | `#fe-labo-login` | By e-mail link, like the client area |
-| Settings | `/settings` | `#fe-labo-settings` | Their name and logo, shown to their clients |
-| Subscription | `/settings/billing` | `#fe-labo-billing` | |
-
-Photographers on Labo get the same pages as Studio and Client area above. They see only their own
-shoots and clients, and their galleries carry their own name.
 
 ## Language
 
