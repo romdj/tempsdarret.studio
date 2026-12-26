@@ -10,6 +10,8 @@ import { InvitationRepository } from './persistence/invitation.repository';
 import { MagicLinkRepository } from './persistence/magic-link.repository';
 import { EventPublisher } from './shared/messaging/event-publisher';
 import { registerInvitationRoutes } from './handlers/invitation.routes';
+import { GuestHandlers, registerGuestRoutes } from './handlers/guest.handlers';
+import { GuestService } from './services/guest.service';
 import { registerMagicLinkRoutes } from './handlers/magic-link.routes';
 
 /**
@@ -72,6 +74,9 @@ export async function createServer(
   );
 
   registerInvitationRoutes(app, new InvitationHandlers(invitationService));
+  registerGuestRoutes(app, new GuestHandlers(
+    new GuestService(invitationRepository, magicLinkRepository, eventPublisher)
+  ));
   registerMagicLinkRoutes(app, new MagicLinkHandlers(magicLinkService));
 
   if (memoryServer) {

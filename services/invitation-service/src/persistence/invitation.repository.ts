@@ -1,13 +1,18 @@
 import { 
   Invitation, 
+  InvitationRole,
   CreateInvitationRequest, 
   InvitationQuery 
 } from '../shared/contracts/invites.dto';
 import { InvitationModel, InvitationDocument } from '../shared/contracts/invites.mongoose';
 
+// Invitations stored before guests existed carry no role
+const withRole = (role: InvitationRole): Record<string, unknown> =>
+  ({ role: role === 'guest' ? 'guest' : { $ne: 'guest' } });
+
 export class InvitationRepository {
-  async create(data: CreateInvitationRequest): Promise<Invitation> {
-    const invitation = new InvitationModel(data);
+  async create(data: CreateInvitationRequest, role: InvitationRole = 'client'): Promise<Invitation> {
+    const invitation = new InvitationModel({ ...data, role });
     const savedInvitation = await invitation.save();
     return this.documentToInvitation(savedInvitation);
   }
@@ -43,8 +48,15 @@ export class InvitationRepository {
     return invitation ? this.documentToInvitation(invitation) : null;
   }
 
-  async findShootIds(clientEmail: string): Promise<string[]> {
-    return InvitationModel.distinct('shootId', { clientEmail });
+  async findShootIds(clientEmail: string, role: InvitationRole): Promise<string[]> {
+    return InvitationModel.distinct('shootId', { clientEmail, ...withRole(role) });
+  }
+
+  async findByShoot(shootId: string, role: InvitationRole): Promise<Invitation[]> {
+    const invitations = await InvitationModel
+      .find({ shootId, ...withRole(role) })
+      .sort({ createdAt: -1 });
+    return invitations.map((invitation) => this.documentToInvitation(invitation));
   }
 
   async update(id: string, data: Partial<Invitation>): Promise<Invitation> {
@@ -71,6 +83,7 @@ export class InvitationRepository {
       id: doc._id.toString(),
       shootId: doc.shootId,
       clientEmail: doc.clientEmail,
+      role: doc.role,
       shootTitle: doc.shootTitle,
       status: doc.status,
       sentAt: doc.sentAt,

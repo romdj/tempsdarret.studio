@@ -4,6 +4,9 @@ import { MagicLinkRepository } from '../persistence/magic-link.repository';
 import { MagicLinkRole } from '../shared/contracts/invites.dto';
 import { generateMagicToken, hashMagicToken } from '../shared/utils/magic-token';
 
+// ADR-003: at most 3 links per minute for one address
+export const MAX_LINKS_PER_MINUTE = 3;
+
 export interface MintedLink {
   url: string;
   expiresAt: Date;

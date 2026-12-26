@@ -181,6 +181,7 @@ export class EmailRepository extends BaseNotificationRepository {
   private getDefaultSubject(templateType: string): string {
     const subjects = {
       'magic-link': '🔗 Access Your Photo Gallery',
+      'guest-invitation': 'A gallery has been shared with you',
       'photos-ready': '📸 Your Photos Are Ready!',
       'shoot-update': '📝 Project Update',
       'reminder': '⏰ Gallery Access Reminder',

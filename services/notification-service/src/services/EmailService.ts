@@ -33,6 +33,11 @@ const FALLBACK_TEMPLATES: Record<TemplateType, { subject: string; text: string; 
     text: 'Hi {{clientName}},\n\nHere is your private link for {{eventName}}: {{magicLinkUrl}}\n\nIt works once, until {{formatDate expirationDate}}, and keeps you signed in on that device.',
     html: '<p>Hi {{clientName}},</p><p>Here is your private link for <strong>{{eventName}}</strong>.</p><p><a href="{{magicLinkUrl}}">Access your gallery</a></p><p>It works once, until {{formatDate expirationDate}}, and keeps you signed in on that device.</p>'
   },
+  'guest-invitation': {
+    subject: '{{invitedBy}} shared photos with you: {{eventName}}',
+    text: 'Hello,\n\n{{invitedBy}} invites you to the private gallery {{eventName}}: {{magicLinkUrl}}\n\nThe link works once, until {{formatDate expirationDate}}, and keeps you signed in on that device.',
+    html: '<p>Hello,</p><p>{{invitedBy}} invites you to the private gallery <strong>{{eventName}}</strong>.</p><p><a href="{{magicLinkUrl}}">See the gallery</a></p><p>The link works once, until {{formatDate expirationDate}}, and keeps you signed in on that device.</p>'
+  },
   'photos-ready': {
     subject: 'Your {{eventName}} photos are ready',
     text: 'Hi {{clientName}},\n\nYour gallery for {{eventName}} is now available: {{galleryUrl}}',
@@ -63,6 +68,10 @@ export class EmailService {
 
   async sendMagicLinkEmail(params: SendEmailParams): Promise<SendResult> {
     return this.sendTemplatedEmail('magic-link', params);
+  }
+
+  async sendGuestInvitationEmail(params: SendEmailParams): Promise<SendResult> {
+    return this.sendTemplatedEmail('guest-invitation', params);
   }
 
   async sendPhotosReadyEmail(params: SendEmailParams): Promise<SendResult> {
