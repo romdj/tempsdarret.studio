@@ -4,7 +4,6 @@ import { FastifyInstance } from 'fastify';
 import mongoose from 'mongoose';
 import { readSession } from '@tempsdarret/shared/auth';
 import { authHeaders } from '@tempsdarret/shared/auth/testing';
-import { appConfig } from '../../src/config/app.config';
 import { createServer } from '../../src/server';
 import { InvitationService } from '../../src/services/invitation.service';
 import { InvitationRepository } from '../../src/persistence/invitation.repository';
@@ -38,7 +37,7 @@ describe('Magic link access', () => {
 
   afterEach(async () => {
     published.length = 0;
-    appConfig.studioEmails = [];
+    vi.unstubAllEnvs();
     for (const collection of Object.values(mongoose.connection.collections)) {
       await collection.deleteMany({});
     }
@@ -141,10 +140,27 @@ describe('Magic link access', () => {
   });
 
   it('signs the photographer in from the configured address', async () => {
-    appConfig.studioEmails = ['studio@example.com'];
+    vi.stubEnv('STUDIOS', '');
+    vi.stubEnv('STUDIO_EMAILS', 'studio@example.com');
     await requestLink('studio@example.com');
+    vi.stubEnv('STUDIOS', JSON.stringify([{
+      id: 'b', name: 'B', siteUrl: 'https://b.example', photographerEmails: ['studio@example.com']
+    }]));
     const res = await open(latestToken('magicLinkUrl'));
-    expect((await readSession(res.json().data.accessToken))?.role).toBe('photographer');
+    expect(await readSession(res.json().data.accessToken)).toMatchObject({ role: 'photographer', studioId: 'b' });
+  });
+
+  it('refuses a link when the photographer has been removed', async () => {
+    vi.stubEnv('STUDIOS', JSON.stringify([{
+      id: 'b', name: 'B', siteUrl: 'https://b.example', photographerEmails: [EMMA]
+    }]));
+    await requestLink(EMMA);
+    const token = latestToken('magicLinkUrl');
+    expect(token).toMatch(/^[a-f0-9]{64}$/);
+    vi.stubEnv('STUDIOS', '[]');
+    const res = await open(token);
+    expect(res.statusCode).toBe(401);
+    expect(res.json().code).toBe('INVALID');
   });
 
   it('sends a working link when the photos are delivered', async () => {

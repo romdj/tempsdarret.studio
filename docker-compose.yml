@@ -123,7 +123,9 @@ services:
       NODE_ENV: production
       JWT_SECRET: ${JWT_SECRET:?set JWT_SECRET in .env (openssl rand -hex 32)}
       PORT: 3003
-      STUDIO_EMAILS: ${STUDIO_EMAILS:?set STUDIO_EMAILS in .env to the address the photographer signs in with}
+      # One of the two is required; STUDIOS wins when both are set
+      STUDIO_EMAILS: ${STUDIO_EMAILS:-${STUDIOS:?set STUDIO_EMAILS or STUDIOS in .env, or no photographer can sign in}}
+      STUDIOS: ${STUDIOS:-}
       APP_BASE_URL: ${APP_BASE_URL:-http://localhost:5173}
       MONGODB_URI: mongodb://admin:admin_password@mongodb:27017/invitation-service?authSource=admin
       KAFKA_BROKERS: kafka:9092

@@ -1,3 +1,4 @@
+import { getStudios } from '@tempsdarret/shared/config';
 import { fileURLToPath } from 'node:url';
 import mongoose from 'mongoose';
 import { Kafka } from 'kafkajs';
@@ -21,6 +22,7 @@ import { createServer } from './server';
  * since multiple in-process services share the connection.
  */
 export async function startService(): Promise<{ stop: () => Promise<void> }> {
+  getStudios();
   const kafka = new Kafka({ clientId: appConfig.serviceName, brokers: appConfig.kafkaBrokers });
   const eventPublisher = new KafkaEventPublisher(kafka);
 

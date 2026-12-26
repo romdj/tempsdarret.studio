@@ -7,10 +7,5 @@ export const appConfig = {
   // How long an emailed link waits for its first click (ADR-003)
   invitationTtl: process.env['INVITATION_TTL'] ?? '7d',
   // How long someone stays signed in after that click (ADR-003)
-  sessionTtl: process.env['SESSION_TTL'] ?? '90d',
-  // Addresses that sign in as the photographer
-  studioEmails: (process.env['STUDIO_EMAILS'] ?? '')
-    .split(',')
-    .map((email) => email.trim().toLowerCase())
-    .filter(Boolean)
+  sessionTtl: process.env['SESSION_TTL'] ?? '90d'
 };

@@ -1,3 +1,4 @@
+import { findStudioByPhotographer } from '@tempsdarret/shared/config';
 import { issueSession } from '@tempsdarret/shared/auth';
 import {
   AuthResponse,
@@ -36,9 +37,9 @@ export class MagicLinkService {
    */
   async requestLink(requestedEmail: string): Promise<void> {
     const email = requestedEmail.toLowerCase();
-    const isStudio = appConfig.studioEmails.includes(email);
-    const latest = isStudio ? null : await this.invitationRepository.findLatest(email);
-    if (!isStudio && !latest) {
+    const studio = findStudioByPhotographer(email);
+    const latest = studio ? null : await this.invitationRepository.findLatest(email);
+    if (!studio && !latest) {
       return;
     }
     if (await this.magicLinkRepository.getRecentTokensCount(email) >= MAX_LINKS_PER_MINUTE) {
@@ -47,7 +48,7 @@ export class MagicLinkService {
 
     const { url, expiresAt } = await this.minter.mint(
       email,
-      isStudio ? 'photographer' : 'client',
+      studio ? 'photographer' : 'client',
       latest?.shootId
     );
     await this.eventPublisher.publish('magic-links', {
@@ -68,6 +69,12 @@ export class MagicLinkService {
       throw await this.explainRefusal(hashedToken);
     }
 
+    const { clientEmail, role, shootId } = magicLink;
+    const studio = role === 'photographer' ? findStudioByPhotographer(clientEmail) : undefined;
+    if (role === 'photographer' && !studio) {
+      throw new MagicLinkError('INVALID', 'Invalid magic link');
+    }
+
     await this.eventPublisher.publish('magic-links', {
       eventType: 'magic.link.used',
       magicLinkId: magicLink.id,
@@ -77,7 +84,6 @@ export class MagicLinkService {
     });
 
     // The click proves the address, so it opens every shoot of that client
-    const { clientEmail, role, shootId } = magicLink;
     const [shootIds, guestShootIds] = role === 'client'
       ? await Promise.all([
         this.invitationRepository.findShootIds(clientEmail, 'client'),
@@ -86,7 +92,10 @@ export class MagicLinkService {
       : [[], []];
     // Guest access is not in the session: it can be withdrawn at any moment, so
     // the services that show photos look it up on each request
-    const session = await issueSession({ email: clientEmail, role, shootIds }, appConfig.sessionTtl);
+    const session = await issueSession(
+      { email: clientEmail, role, shootIds, studioId: studio?.id },
+      appConfig.sessionTtl
+    );
 
     return { success: true, clientEmail, role, shootId, shootIds, guestShootIds, ...session };
   }
