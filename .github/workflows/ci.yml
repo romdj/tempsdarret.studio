@@ -6,7 +6,6 @@ on:
   push:
     branches: [main, dev, 'feat/*', 'fix/*', 'hotfix/*']
   pull_request:
-    branches: [main, dev]
 
 # Cancel in-progress runs for same PR/branch
 concurrency:
