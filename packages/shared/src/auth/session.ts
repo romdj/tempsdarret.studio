@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { SignJWT, jwtVerify } from 'jose';
 import { z } from 'zod';
 import { parseDuration } from '../config/duration.js';
@@ -7,11 +8,14 @@ import { parseDuration } from '../config/duration.js';
  * `shootIds`; a photographer may see everything.
  */
 export const SessionSchema = z.object({
+  /** One per device: it is what signing a device out refers to. */
+  id: z.string().min(1),
   email: z.string().email(),
   role: z.enum(['photographer', 'client']),
   shootIds: z.array(z.string())
 });
 export type Session = z.infer<typeof SessionSchema>;
+export type NewSession = Omit<Session, 'id'>;
 
 const DEV_SECRET = 'dev-only-secret-never-used-in-production';
 
@@ -30,17 +34,20 @@ export const assertAuthConfigured = (): void => {
   secretKey();
 };
 
-export const issueSession = async (session: Session, ttl: string): Promise<{
+export const issueSession = async ({ email, role, shootIds }: NewSession, ttl: string): Promise<{
+  sessionId: string;
   accessToken: string;
   expiresIn: number;
 }> => {
   const expiresIn = Math.floor(parseDuration(ttl) / 1000);
-  const accessToken = await new SignJWT({ ...session })
+  const sessionId = randomUUID();
+  const accessToken = await new SignJWT({ email, role, shootIds })
     .setProtectedHeader({ alg: 'HS256' })
+    .setJti(sessionId)
     .setIssuedAt()
     .setExpirationTime(`${expiresIn}s`)
     .sign(secretKey());
-  return { accessToken, expiresIn };
+  return { sessionId, accessToken, expiresIn };
 };
 
 /** Returns null for a token that is expired, tampered with or malformed. */
@@ -48,7 +55,7 @@ export const readSession = async (token: string): Promise<Session | null> => {
   const key = secretKey();
   try {
     const { payload } = await jwtVerify(token, key, { algorithms: ['HS256'] });
-    return SessionSchema.parse(payload);
+    return SessionSchema.parse({ ...payload, id: payload.jti });
   } catch {
     return null;
   }

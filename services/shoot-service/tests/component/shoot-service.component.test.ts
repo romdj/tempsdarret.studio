@@ -435,7 +435,7 @@ describe('Shoot Service Component Tests', () => {
 
       expect(response.body).toMatchObject({
         code: 500,
-        message: 'Failed to create shoot'
+        message: 'Could not check the session'
       });
 
       // Reconnect for cleanup
