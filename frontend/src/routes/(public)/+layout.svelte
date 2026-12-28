@@ -92,9 +92,13 @@
 				<!-- Auth Status -->
 				<div class="flex items-center gap-4">
 					<LanguageSwitch />
-					<a href={localizeHref($page.data.session ? '/galleries' : '/login')} class="btn btn-primary btn-sm">
-						{$page.data.session ? m.my_galleries() : m.client_area()}
-					</a>
+					{#if $page.data.session?.role === 'photographer'}
+						<a href={localizeHref('/dashboard')} class="btn btn-primary btn-sm">{m.studio()}</a>
+					{:else}
+						<a href={localizeHref($page.data.session ? '/galleries' : '/login')} class="btn btn-primary btn-sm">
+							{$page.data.session ? m.my_galleries() : m.client_area()}
+						</a>
+					{/if}
 				</div>
 			</div>
 		</div>

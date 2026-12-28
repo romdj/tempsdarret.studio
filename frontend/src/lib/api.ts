@@ -12,6 +12,8 @@ export interface Shoot {
 	status: 'planned' | 'in_progress' | 'completed' | 'delivered' | 'archived';
 	scheduledDate?: string;
 	location?: string;
+	clientEmail?: string;
+	language?: 'fr' | 'en';
 }
 
 export interface Photo {
@@ -41,7 +43,7 @@ export interface Archive {
 }
 
 export class ApiError extends Error {
-	constructor(readonly status: number) {
+	constructor(readonly status: number, readonly code?: string) {
 		super(`The API answered ${status}`);
 		this.name = 'ApiError';
 	}
@@ -60,7 +62,8 @@ export const request = async (
 		})
 	});
 	if (!response.ok) {
-		throw new ApiError(response.status);
+		const { code } = await response.json().catch(() => ({})) as { code?: unknown };
+		throw new ApiError(response.status, typeof code === 'string' ? code : undefined);
 	}
 	return response;
 };
@@ -77,7 +80,7 @@ export const orSignIn = async <T>(call: Promise<T>): Promise<T> => {
 	}
 };
 
-const data = async <T>(response: Promise<Response>): Promise<T> =>
+export const data = async <T>(response: Promise<Response>): Promise<T> =>
 	((await (await response).json()) as { data: T }).data;
 
 export const isOpen = ({ status }: Shoot): boolean => status === 'delivered' || status === 'archived';

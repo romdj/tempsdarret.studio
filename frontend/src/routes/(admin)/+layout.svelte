@@ -1,30 +1,27 @@
 <script lang="ts">
+	import type { Snippet } from 'svelte';
+	import LanguageSwitch from '$lib/components/LanguageSwitch.svelte';
 	import { m } from '$lib/paraglide/messages';
 	import { localizeHref } from '$lib/paraglide/runtime';
+
+	let { children }: { children: Snippet } = $props();
 </script>
 
-<div class="min-h-screen bg-base-100">
-	<!-- Admin Navigation -->
-	<nav class="navbar bg-primary text-primary-content shadow-lg">
-		<div class="container mx-auto">
-			<div class="flex-1">
-				<a href={localizeHref('/dashboard')} class="btn btn-ghost text-xl">Admin Dashboard</a>
-			</div>
-			<div class="flex-none">
-				<ul class="menu menu-horizontal px-1">
-					<li><a href={localizeHref('/dashboard')}>Dashboard</a></li>
-					<li><a href={localizeHref('/messages')}>Message Flow</a></li>
-					<li><a href={localizeHref('/')}>Public Site</a></li>
-					<li>
-						<form method="POST" action={localizeHref('/logout')}><button>{m.sign_out()}</button></form>
-					</li>
-				</ul>
-			</div>
-		</div>
-	</nav>
+<svelte:head>
+	<title>{m.studio()} · Temps d’Arrêt</title>
+</svelte:head>
 
-	<!-- Page Content -->
-	<main class="container mx-auto px-4 py-8">
-		<slot />
-	</main>
-</div>
+<header class="border-b border-base-300">
+	<nav class="container mx-auto flex flex-wrap items-center gap-6 px-4 py-4">
+		<a href={localizeHref('/dashboard')}>{m.dashboard()}</a>
+		<a href={localizeHref('/shoots')}>{m.shoots()}</a>
+		<a href={localizeHref('/')} class="mr-auto">{m.public_site()}</a>
+		<LanguageSwitch />
+		<form method="POST" action={localizeHref('/logout')}>
+			<button>{m.sign_out()}</button>
+		</form>
+	</nav>
+</header>
+<main class="container mx-auto px-4 py-8">
+	{@render children()}
+</main>

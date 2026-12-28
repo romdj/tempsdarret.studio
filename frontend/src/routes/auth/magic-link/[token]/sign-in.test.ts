@@ -14,8 +14,8 @@ const open = async (answer: () => Response, session: unknown = null): Promise<{ 
 	const result = await Promise.resolve(actions['default']?.(event as any)).catch((thrown: unknown) => thrown);
 	return { result, set, fetch };
 };
-const signedIn = (shootId?: string): Response =>
-	Response.json({ data: { accessToken: 'jwt', expiresIn: 7776000, shootId } });
+const signedIn = (shootId?: string, role = 'client'): Response =>
+	Response.json({ data: { accessToken: 'jwt', expiresIn: 7776000, shootId, role } });
 const refused = (code: string): Response => Response.json({ code }, { status: 401 });
 
 describe('opening an emailed link', () => {
@@ -32,6 +32,10 @@ describe('opening an emailed link', () => {
 		expect((await open(() => signedIn())).result).toMatchObject({ location: '/en/galleries' });
 	});
 
+	it('opens the studio for the photographer', async () => {
+		expect((await open(() => signedIn(undefined, 'photographer'))).result).toMatchObject({ location: '/en/dashboard' });
+	});
+
 	it.each(['EXPIRED', 'USED', 'REPLACED', 'INVALID'])('says why a link is refused: %s', async (code) => {
 		const { result, set } = await open(() => refused(code));
 		expect(result).toMatchObject({ status: 401, data: { refusal: code } });
@@ -39,7 +43,7 @@ describe('opening an emailed link', () => {
 	});
 
 	it('lets someone still signed in reuse their old email', async () => {
-		expect((await open(() => refused('USED'), { id: 's' })).result).toMatchObject({ location: '/en/galleries' });
+		expect((await open(() => refused('USED'), { id: 's', role: 'client' })).result).toMatchObject({ location: '/en/galleries' });
 	});
 
 	it.each([

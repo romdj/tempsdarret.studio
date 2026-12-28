@@ -2,7 +2,7 @@
 	import { photoUrl } from '$lib/api';
 	import FavouriteButton from '$lib/components/FavouriteButton.svelte';
 	import ZipDownload from '$lib/components/ZipDownload.svelte';
-	import { formatDate } from '$lib/format';
+	import { formatDay } from '$lib/format';
 	import { m } from '$lib/paraglide/messages';
 	import { localizeHref } from '$lib/paraglide/runtime';
 	import type { PageData } from './$types';
@@ -22,7 +22,7 @@
 {#if data.gallery}
 	{@const { shoot, viewer } = data.gallery}
 	<h1 class="text-3xl">{shoot.title}</h1>
-	{#if shoot.scheduledDate}<p>{formatDate(shoot.scheduledDate)}</p>{/if}
+	{#if shoot.scheduledDate}<p>{formatDay(shoot.scheduledDate)}</p>{/if}
 
 	{#if data.archiveTypes.length > 0}
 		<ZipDownload shootId={shoot.id} types={data.archiveTypes} />

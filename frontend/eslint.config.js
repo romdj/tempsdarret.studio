@@ -31,7 +31,8 @@ export default [
         ...globals.browser,
         ...globals.es2022,
         ...globals.nodeBuiltin,
-        $state: 'readonly'
+        $state: 'readonly',
+        $derived: 'readonly'
       }
     },
     plugins: {

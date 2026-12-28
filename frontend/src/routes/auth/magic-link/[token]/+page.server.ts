@@ -10,8 +10,11 @@ type Refusal = typeof REFUSALS[number] | 'UNAVAILABLE';
 interface SignIn {
 	accessToken: string;
 	expiresIn: number;
+	role: 'client' | 'photographer';
 	shootId?: string;
 }
+
+const home = (role: SignIn['role']): string => role === 'photographer' ? '/dashboard' : '/galleries';
 
 export const actions: Actions = {
 	// A link works once, and mail programs open links to check them. So opening
@@ -35,11 +38,11 @@ export const actions: Actions = {
 		if (!signIn) {
 			// Someone reopening the email they signed in with
 			if (refusal === 'USED' && locals.session) {
-				redirect(303, localizeHref('/galleries'));
+				redirect(303, localizeHref(home(locals.session.role)));
 			}
 			return fail(refusal === 'UNAVAILABLE' ? 503 : 401, { refusal });
 		}
 		cookies.set(SESSION_COOKIE, signIn.accessToken, { path: '/', maxAge: signIn.expiresIn });
-		redirect(303, localizeHref(signIn.shootId ? `/galleries/${signIn.shootId}` : '/galleries'));
+		redirect(303, localizeHref(signIn.shootId ? `/galleries/${signIn.shootId}` : home(signIn.role)));
 	}
 };
