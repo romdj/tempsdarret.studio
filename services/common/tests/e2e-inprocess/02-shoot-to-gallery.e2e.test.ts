@@ -20,7 +20,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 const MONGO_URI = process.env.E2E_MONGO_URI ??
   'mongodb://admin:admin_password@localhost:27017/tempsdarret-e2e?authSource=admin';
 const KAFKA_BROKERS = process.env.E2E_KAFKA_BROKERS ?? 'localhost:9093';
-const TOPICS = ['shoots', 'users', 'files', 'invitations', 'notifications', 'magic-links', 'portfolio', 'archives', 'sessions'];
+const TOPICS = ['shoots', 'users', 'files', 'invitations', 'notifications', 'magic-links', 'portfolio', 'archives', 'sessions', 'galleries', 'portfolios'];
 const APP_BASE_URL = 'https://gallery.example.com';
 const STUDIO = 'studio@example.com';
 const RUN = Date.now();
@@ -288,6 +288,37 @@ describe('E2E: shoot → email → gallery → favourite → download', () => {
     expect((await call('shoot', 'GET', `/shoots/${shootId}/gallery`, stranger.accessToken)).status).toBe(404);
     expect((await call('file', 'GET', `/files/${photos[0].id}/download`, stranger.accessToken)).status).toBe(404);
 
+    // With her consent, one of the two photos goes on the public site
+    const category = await call('portfolio', 'POST', '/portfolios', studio.accessToken, {
+      photographerId: 'romain', title: 'Mariages', visibility: 'public', urlSlug: 'weddings'
+    });
+    const story = await call('portfolio', 'POST', '/galleries', studio.accessToken, {
+      portfolioId: (await category.json() as Json).data.id, type: 'portfolio_showcase', title: 'Emma & Louis'
+    });
+    const storyUrl = `/galleries/${(await story.json() as Json).data.id}`;
+    await eventually(async () => {
+      const chosen = await call('portfolio', 'PUT', `${storyUrl}/photos`, studio.accessToken, {
+        photos: [{ fileId: photos[0].id }]
+      });
+      expect(chosen.status).toBe(200);
+    });
+    const visit = async (photoId: string, resolution = 'medium'): Promise<number> =>
+      (await call('file', 'GET', `/files/${photoId}/public?resolution=${resolution}`)).status;
+    expect(await visit(photos[0].id)).toBe(404);
+    expect((await call('portfolio', 'PATCH', storyUrl, studio.accessToken, { isPublished: true })).status).toBe(200);
+    await eventually(async () => { expect(await visit(photos[0].id)).toBe(200); });
+    expect(await visit(photos[0].id, 'original')).toBe(404);
+    expect(await visit(photos[1].id)).toBe(404);
+    const listed = (await (await call('portfolio', 'GET', '/stories')).json() as Json).data;
+    expect(listed).toMatchObject([{ category: 'weddings', slug: 'emma-louis', cover: { id: photos[0].id, width: 1000 } }]);
+
+    // A visitor writes to the studio
+    const message = { name: 'Zoé', email: 'zoe@example.com', message: 'Êtes-vous libre en juin ?' };
+    expect((await call('notification', 'POST', '/contact', undefined, message)).status).toBe(202);
+    await eventually(() => {
+      expect(logs.notification).toContain(`Would send contact-request email to ${STUDIO}`);
+    });
+
     // Emma lost the device she first signed in on: the studio signs it out everywhere
     const url = `/sessions?email=${encodeURIComponent(emma)}`;
     const devices = (await (await call('invitation', 'GET', url, studio.accessToken)).json() as Json).data;
@@ -297,7 +328,7 @@ describe('E2E: shoot → email → gallery → favourite → download', () => {
     await eventually(async () => {
       for (const [service, path] of [
         ['invitation', '/sessions'], ['shoot', '/shoots'], ['file', `${photo}?resolution=thumb`],
-        ['user', '/users'], ['notification', '/emails']
+        ['user', '/users'], ['portfolio', '/portfolios'], ['notification', '/emails']
       ] as const) {
         expect((await call(service, 'GET', path, invited.accessToken)).status, service).toBe(401);
       }
@@ -320,6 +351,8 @@ describe('E2E: shoot → email → gallery → favourite → download', () => {
         expect((await call(service, 'GET', path, client.accessToken)).status, path).toBe(404);
         expect((await call(service, 'GET', path, studio.accessToken)).status, path).toBe(404);
       }
+      expect(await visit(photos[0].id)).toBe(404);
+      expect((await (await call('portfolio', 'GET', '/stories')).json() as Json).data).toEqual([]);
       const left = await readdir(storage, { recursive: true, withFileTypes: true });
       expect(left.filter((entry) => entry.isFile()).map((entry) => entry.name)).toEqual([]);
       const emails = await call('notification', 'GET', `/emails?shootId=${shootId}`, studio.accessToken);
