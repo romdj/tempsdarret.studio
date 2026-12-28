@@ -1,16 +1,9 @@
 import { redirect } from '@sveltejs/kit';
+import { localizeHref } from '$lib/paraglide/runtime';
 import type { LayoutServerLoad } from './$types';
 
-export const load: LayoutServerLoad = async ({ cookies }) => {
-	const authToken = cookies.get('auth_token');
-
-	if (!authToken) {
-		throw redirect(302, '/');
+export const load: LayoutServerLoad = ({ locals }) => {
+	if (!locals.session) {
+		redirect(303, localizeHref('/login'));
 	}
-
-	// In production, validate token with backend
-	// For now, just check it exists
-	return {
-		authenticated: true
-	};
 };

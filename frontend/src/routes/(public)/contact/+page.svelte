@@ -1,8 +1,11 @@
 <script lang="ts">
-	import { AuthService } from '$lib/services/auth.service';
+	import { request } from '$lib/api';
 
+	let name = '';
 	let email = '';
 	let message = '';
+	// Left empty by people, filled in by programs
+	let website = '';
 	let loading = false;
 	let success = false;
 	let error = '';
@@ -13,12 +16,13 @@
 		success = false;
 
 		try {
-			await AuthService.requestMagicLink(email);
+			await request('/contact', { method: 'POST', body: { name, email, message, website } });
 			success = true;
+			name = '';
 			email = '';
 			message = '';
-		} catch (err) {
-			error = err instanceof Error ? err.message : 'Failed to send message';
+		} catch {
+			error = 'Your message could not be sent. Please try again in a moment.';
 		} finally {
 			loading = false;
 		}
@@ -46,11 +50,26 @@
 								d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"
 							/>
 						</svg>
-						<span>Thank you! We'll send you a magic link to access your inquiry.</span>
+						<span>Thank you, your message has been sent.</span>
 					</div>
 				{:else}
 					<form on:submit|preventDefault={handleSubmit}>
 						<div class="form-control">
+							<label class="label" for="name">
+								<span class="label-text">Name</span>
+							</label>
+							<input
+								id="name"
+								autocomplete="name"
+								maxlength="100"
+								class="input input-bordered"
+								bind:value={name}
+								required
+							/>
+						</div>
+						<input class="hidden" name="website" tabindex="-1" autocomplete="off" aria-hidden="true" bind:value={website} />
+
+						<div class="form-control mt-4">
 							<label class="label" for="email">
 								<span class="label-text">Email</span>
 							</label>
@@ -85,13 +104,10 @@
 
 						<div class="form-control mt-6">
 							<button type="submit" class="btn btn-primary" disabled={loading}>
-								{loading ? 'Sending...' : 'Send Magic Link'}
+								{loading ? 'Sending...' : 'Send'}
 							</button>
 						</div>
 
-						<p class="text-sm text-base-content/70 mt-4">
-							We'll send you a secure magic link to access your inquiry and photos.
-						</p>
 					</form>
 				{/if}
 			</div>

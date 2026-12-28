@@ -21,3 +21,9 @@ Thumbs.db
 # Vite
 vite.config.js.timestamp-*
 vite.config.ts.timestamp-*
+
+# Generated from messages/
+/src/lib/paraglide
+/project.inlang/cache
+/project.inlang/.meta.json
+/project.inlang/README.md

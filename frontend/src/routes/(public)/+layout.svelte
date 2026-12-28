@@ -1,6 +1,10 @@
 <script lang="ts">
 	import { page } from '$app/stores';
-	import { auth } from '$lib/stores/auth';
+	import LanguageSwitch from '$lib/components/LanguageSwitch.svelte';
+	import { m } from '$lib/paraglide/messages';
+	import { deLocalizeHref, localizeHref } from '$lib/paraglide/runtime';
+
+	$: path = deLocalizeHref($page.url.pathname);
 
 	// Navigation items for public pages
 	const navItems = [
@@ -43,7 +47,7 @@
 		<div class="page-container">
 			<div class="flex justify-between items-center h-20">
 				<!-- Logo -->
-				<a href="/" class="flex items-center">
+				<a href={localizeHref('/')} class="flex items-center">
 					<img src="/logo.jpg" alt="Temps d'Arrêt Studio" class="h-16" />
 				</a>
 
@@ -60,10 +64,10 @@
 									{#each item.items as subItem}
 										<li>
 											<a
-												href={subItem.href}
+												href={localizeHref(subItem.href)}
 												class="block px-4 py-2 hover:bg-base-200 hover:text-primary transition-colors rounded"
-												class:text-primary={$page.url.pathname === subItem.href}
-												class:font-semibold={$page.url.pathname === subItem.href}
+												class:text-primary={path === subItem.href}
+												class:font-semibold={path === subItem.href}
 											>
 												{subItem.label}
 											</a>
@@ -73,10 +77,10 @@
 							{:else}
 								<!-- Regular Link -->
 								<a
-									href={item.href}
+									href={localizeHref(item.href ?? '/')}
 									class="hover:text-primary transition-colors"
-									class:text-primary={$page.url.pathname === item.href}
-									class:font-semibold={$page.url.pathname === item.href}
+									class:text-primary={path === item.href}
+									class:font-semibold={path === item.href}
 								>
 									{item.label}
 								</a>
@@ -86,19 +90,19 @@
 				</ul>
 
 				<!-- Auth Status -->
-				<div>
-					{#if $auth.isAuthenticated}
-						<a href="/galleries" class="btn btn-primary btn-sm">
-							{$auth.user?.role === 'admin' ? 'Dashboard' : 'My Galleries'}
-						</a>
-					{/if}
+				<div class="flex items-center gap-4">
+					<LanguageSwitch />
+					<a href={localizeHref($page.data.session ? '/galleries' : '/login')} class="btn btn-primary btn-sm">
+						{$page.data.session ? m.my_galleries() : m.client_area()}
+					</a>
 				</div>
 			</div>
 		</div>
 	</nav>
 
 	<!-- Main Content -->
-	<main class="flex-1">
+	<!-- The draft pages link without a language. A full load lets the server add it. -->
+	<main class="flex-1" data-sveltekit-reload>
 		<slot />
 	</main>
 
@@ -117,7 +121,7 @@
 					<ul class="space-y-1 text-sm">
 						{#each navItems as item}
 							<li>
-								<a href={item.href} class="hover:text-primary transition-colors">
+								<a href={localizeHref(item.href ?? '/')} class="hover:text-primary transition-colors">
 									{item.label}
 								</a>
 							</li>

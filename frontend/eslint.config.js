@@ -10,6 +10,7 @@ export default [
       'dist/',
       'build/',
       '.svelte-kit/**',
+      'src/lib/paraglide/**',
       'coverage/',
       '*.min.js',
       '*.min.css',
@@ -28,7 +29,9 @@ export default [
       },
       globals: {
         ...globals.browser,
-        ...globals.es2022
+        ...globals.es2022,
+        ...globals.nodeBuiltin,
+        $state: 'readonly'
       }
     },
     plugins: {

@@ -1,5 +1,6 @@
 <script lang="ts">
-	import { auth } from '$lib/stores/auth';
+	import { page } from '$app/stores';
+	import { localizeHref } from '$lib/paraglide/runtime';
 </script>
 
 <div>
@@ -46,7 +47,7 @@
 				<div class="flex flex-col gap-2">
 					<button class="btn btn-primary">Create New Shoot</button>
 					<button class="btn btn-outline">Upload Photos</button>
-					<a href="/admin/messages" class="btn btn-outline">View Event Flow</a>
+					<a href={localizeHref('/messages')} class="btn btn-outline">View Event Flow</a>
 				</div>
 			</div>
 		</div>
@@ -76,9 +77,9 @@
 		</div>
 	</div>
 
-	{#if $auth.user}
+	{#if $page.data.session}
 		<div class="mt-8 alert alert-info">
-			<span>Logged in as: {$auth.user.email} ({$auth.user.role})</span>
+			<span>Logged in as: {$page.data.session.email} ({$page.data.session.role})</span>
 		</div>
 	{/if}
 </div>

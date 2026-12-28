@@ -1,45 +1,45 @@
-import { redirect } from '@sveltejs/kit';
-import type { PageServerLoad } from './$types';
+import { fail, redirect } from '@sveltejs/kit';
+import { localizeHref } from '$lib/paraglide/runtime';
+import { gatewayUrl } from '$lib/server/gateway';
+import { SESSION_COOKIE } from '$lib/server/session';
+import type { Actions } from './$types';
 
-export const load: PageServerLoad = async ({ params, cookies, fetch }) => {
-	const { token } = params;
+const REFUSALS = ['EXPIRED', 'USED', 'REPLACED', 'INVALID'] as const;
+type Refusal = typeof REFUSALS[number] | 'UNAVAILABLE';
 
-	try {
-		// Validate magic link token with backend
-		const response = await fetch('http://localhost:8000/api/auth/magic-link/validate', {
-			method: 'POST',
-			headers: {
-				'Content-Type': 'application/json'
-			},
-			body: JSON.stringify({ token })
-		});
+interface SignIn {
+	accessToken: string;
+	expiresIn: number;
+	shootId?: string;
+}
 
-		if (!response.ok) {
-			return {
-				error: 'Invalid or expired magic link'
-			};
+export const actions: Actions = {
+	// A link works once, and mail programs open links to check them. So opening
+	// the page uses nothing up: only the button does.
+	default: async ({ params, cookies, fetch, locals, request }) => {
+		let refusal: Refusal = 'UNAVAILABLE';
+		let signIn: SignIn | undefined;
+		try {
+			const response = await fetch(gatewayUrl(`/magic-links/${encodeURIComponent(params.token)}`), {
+				// Names the device in the list of signed-in devices
+				headers: { 'user-agent': request.headers.get('user-agent') ?? '' }
+			});
+			const body = await response.json() as { data?: SignIn; code?: string };
+			signIn = response.ok ? body.data : undefined;
+			refusal = REFUSALS.find((code) => code === body.code) ?? 'UNAVAILABLE';
+		} catch (error) {
+			// eslint-disable-next-line no-console
+			console.error('Could not check a sign-in link:', error);
 		}
 
-		const data = await response.json();
-
-		// Set auth cookie
-		cookies.set('auth_token', data.token, {
-			path: '/',
-			httpOnly: true,
-			secure: true, // Always use secure in production
-			sameSite: 'lax',
-			maxAge: 60 * 60 * 24 * 7 // 7 days
-		});
-
-		// Redirect to client galleries
-		throw redirect(302, '/client/galleries');
-	} catch (error) {
-		if (error instanceof Response) {
-			throw error; // Re-throw redirect
+		if (!signIn) {
+			// Someone reopening the email they signed in with
+			if (refusal === 'USED' && locals.session) {
+				redirect(303, localizeHref('/galleries'));
+			}
+			return fail(refusal === 'UNAVAILABLE' ? 503 : 401, { refusal });
 		}
-
-		return {
-			error: 'Failed to validate magic link'
-		};
+		cookies.set(SESSION_COOKIE, signIn.accessToken, { path: '/', maxAge: signIn.expiresIn });
+		redirect(303, localizeHref(signIn.shootId ? `/galleries/${signIn.shootId}` : '/galleries'));
 	}
 };

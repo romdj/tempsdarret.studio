@@ -279,6 +279,15 @@ npm run dev
 # Frontend will connect to Kong Gateway at http://localhost:8000
 ```
 
+The browser only talks to the website's own address. `/api` on that address goes to Kong: Vite does it in
+development, and online the web server in front of the website must do it too. That keeps the session
+cookie on one address and out of reach of scripts. Set `API_BASE_URL` if Kong is not on port 8000.
+
+Before going online, Kong must learn the visitor's address from the web server (`KONG_TRUSTED_IPS`,
+`KONG_REAL_IP_HEADER`). Otherwise its limits count every visitor as one.
+
+Texts are in `frontend/messages/fr.json` and `en.json`.
+
 ### Monitoring Services
 
 ```bash
