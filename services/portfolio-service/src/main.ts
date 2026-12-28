@@ -11,12 +11,15 @@ import { GalleryHandlers } from './handlers/gallery.handlers.js';
 import { PortfolioRepository } from './persistence/portfolio.repository.js';
 import { GalleryRepository } from './persistence/gallery.repository.js';
 import { registerPortfolioRoutes } from './handlers/portfolio.routes.js';
+import { StoryService } from './services/story.service.js';
+import { registerStoryRoutes } from './handlers/story.routes.js';
 import { registerGalleryRoutes } from './handlers/gallery.routes.js';
 
 class PortfolioServiceApp {
   private readonly fastify: ReturnType<typeof Fastify>;
   private readonly eventPublisher: OutboxPublisher;
   private readonly consumer: KafkaConsumer;
+  private readonly stories: StoryService;
 
   constructor() {
     this.fastify = Fastify({ logger: true });
@@ -24,7 +27,11 @@ class PortfolioServiceApp {
 
     const kafka = createKafka('portfolio-service', appConfig.kafkaBrokers);
     this.eventPublisher = new OutboxPublisher(new KafkaEventPublisher(kafka));
-    this.consumer = new KafkaConsumer(kafka, 'portfolio-service', sessionEventHandlers);
+    this.stories = new StoryService(this.eventPublisher);
+    this.consumer = new KafkaConsumer(kafka, 'portfolio-service', {
+      ...sessionEventHandlers,
+      ...this.stories.eventHandlers
+    });
   }
 
   async start(): Promise<void> {
@@ -35,7 +42,7 @@ class PortfolioServiceApp {
       });
 
       await this.eventPublisher.connect();
-      await this.consumer.start([SESSION_TOPIC]);
+      await this.consumer.start(['files', 'shoots', SESSION_TOPIC]);
 
       // Setup dependencies following functional structure
       const portfolioRepository = new PortfolioRepository();
@@ -44,12 +51,13 @@ class PortfolioServiceApp {
       const portfolioService = new PortfolioService(portfolioRepository, this.eventPublisher);
       const galleryService = new GalleryService(galleryRepository, this.eventPublisher);
 
-      const portfolioHandlers = new PortfolioHandlers(portfolioService);
-      const galleryHandlers = new GalleryHandlers(galleryService);
+      const portfolioHandlers = new PortfolioHandlers(portfolioService, this.stories);
+      const galleryHandlers = new GalleryHandlers(galleryService, this.stories);
 
       // Register routes
       registerPortfolioRoutes(this.fastify, portfolioHandlers);
       registerGalleryRoutes(this.fastify, galleryHandlers);
+      registerStoryRoutes(this.fastify, this.stories);
 
       // Health check
       this.fastify.get('/health', { config: { access: 'public' } }, async () => {
@@ -72,6 +80,10 @@ class PortfolioServiceApp {
     await this.fastify.close();
     await this.eventPublisher.disconnect();
     await dbConnection.disconnect();
+  }
+
+  getStories(): StoryService {
+    return this.stories;
   }
 
   getServer(): ReturnType<typeof Fastify> {

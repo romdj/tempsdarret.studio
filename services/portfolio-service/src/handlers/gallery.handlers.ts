@@ -1,27 +1,33 @@
 import { FastifyRequest, FastifyReply } from 'fastify';
 import { GalleryService } from '../services/gallery.service.js';
+import { StoryService } from '../services/story.service.js';
 import {
   CreateGalleryRequest,
-  Gallery,
+  CreateGalleryRequestSchema,
+  UpdateGalleryRequest,
+  UpdateGalleryRequestSchema,
   GalleryQuery,
   AddGalleryImagesRequest
 } from '@tempsdarret/shared/schemas/portfolio.schema';
 import { ZodError } from 'zod';
 
-// Client galleries are never public, published or not
-const isVisible = (gallery: Gallery, request: FastifyRequest): boolean =>
-  request.session?.role === 'photographer' ||
-  (gallery.isPublished && gallery.type !== 'client_gallery');
+const isDuplicateSlug = (error: unknown): boolean => (error as { code?: number }).code === 11000;
+
+const slugTaken = async (reply: FastifyReply): Promise<FastifyReply> =>
+  reply.code(409).send({ code: 409, message: 'Another story of this category has this address' });
 
 export class GalleryHandlers {
-  constructor(private readonly galleryService: GalleryService) {}
+  constructor(
+    private readonly galleryService: GalleryService,
+    private readonly stories: StoryService
+  ) {}
 
   async createGallery(
     request: FastifyRequest<{ Body: CreateGalleryRequest }>,
     reply: FastifyReply
   ): Promise<FastifyReply> {
     try {
-      const gallery = await this.galleryService.createGallery(request.body);
+      const gallery = await this.galleryService.createGallery(CreateGalleryRequestSchema.parse(request.body));
 
       return reply.code(201).send({
         data: gallery,
@@ -34,6 +40,10 @@ export class GalleryHandlers {
           message: 'Validation error',
           details: error.issues.map((e) => `${e.path.join('.')}: ${e.message}`).join(', ')
         });
+      }
+
+      if (isDuplicateSlug(error)) {
+        return slugTaken(reply);
       }
 
       // eslint-disable-next-line no-console
@@ -52,7 +62,7 @@ export class GalleryHandlers {
     try {
       const gallery = await this.galleryService.getGallery(request.params.galleryId);
 
-      if (gallery === null || !isVisible(gallery, request)) {
+      if (gallery === null) {
         return reply.code(404).send({
           code: 404,
           message: 'Gallery not found'
@@ -71,11 +81,13 @@ export class GalleryHandlers {
   }
 
   async updateGallery(
-    request: FastifyRequest<{ Params: { galleryId: string }, Body: Partial<CreateGalleryRequest> }>,
+    request: FastifyRequest<{ Params: { galleryId: string }, Body: UpdateGalleryRequest }>,
     reply: FastifyReply
   ): Promise<FastifyReply> {
     try {
-      const gallery = await this.galleryService.updateGallery(request.params.galleryId, request.body);
+      const changes = UpdateGalleryRequestSchema.parse(request.body);
+      const gallery = await this.galleryService.updateGallery(request.params.galleryId, changes);
+      await this.stories.announce(request.params.galleryId);
 
       if (gallery === null) {
         return reply.code(404).send({
@@ -89,6 +101,17 @@ export class GalleryHandlers {
         message: 'Gallery updated successfully'
       });
     } catch (error) {
+      if (error instanceof ZodError) {
+        return reply.code(400).send({
+          code: 400,
+          message: 'Validation error',
+          details: error.issues.map((e) => `${e.path.join('.')}: ${e.message}`).join(', ')
+        });
+      }
+      if (isDuplicateSlug(error)) {
+        return slugTaken(reply);
+      }
+
       // eslint-disable-next-line no-console
       console.error('Failed to update gallery:', error);
       return reply.code(500).send({
@@ -103,10 +126,7 @@ export class GalleryHandlers {
     reply: FastifyReply
   ): Promise<FastifyReply> {
     try {
-      const { galleries, total } = await this.galleryService.listGalleries({
-        ...request.query,
-        ...(request.session?.role !== 'photographer' && { publicOnly: true })
-      });
+      const { galleries, total } = await this.galleryService.listGalleries(request.query);
 
       const { page, limit } = request.query;
       const totalPages = Math.ceil(total / (limit ?? 20));
@@ -136,6 +156,7 @@ export class GalleryHandlers {
   ): Promise<FastifyReply> {
     try {
       const deleted = await this.galleryService.deleteGallery(request.params.galleryId);
+      await this.stories.announce(request.params.galleryId);
 
       if (!deleted) {
         return reply.code(404).send({
@@ -164,6 +185,7 @@ export class GalleryHandlers {
   ): Promise<FastifyReply> {
     try {
       const images = await this.galleryService.addImagesToGallery(request.params.galleryId, request.body);
+      await this.stories.announce(request.params.galleryId);
 
       return reply.code(201).send({
         data: images,
@@ -185,7 +207,7 @@ export class GalleryHandlers {
   ): Promise<FastifyReply> {
     try {
       const gallery = await this.galleryService.getGallery(request.params.galleryId);
-      if (gallery === null || !isVisible(gallery, request)) {
+      if (gallery === null) {
         return reply.code(404).send({ code: 404, message: 'Gallery not found' });
       }
 

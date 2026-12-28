@@ -2,6 +2,7 @@ import { GalleryRepository, GalleryListQuery } from '../persistence/gallery.repo
 import { EventPublisher } from '../shared/messaging/event-publisher.js';
 import {
   CreateGalleryRequest,
+  UpdateGalleryRequest,
   Gallery,
   GalleryImage,
   AddGalleryImagesRequest
@@ -36,7 +37,7 @@ export class GalleryService {
     return gallery ? gallery.toJSON() as unknown as Gallery : null;
   }
 
-  async updateGallery(galleryId: string, updateData: Partial<CreateGalleryRequest>): Promise<Gallery | null> {
+  async updateGallery(galleryId: string, updateData: UpdateGalleryRequest): Promise<Gallery | null> {
     const updatedGallery = await this.galleryRepository.updateById(galleryId, updateData);
 
     if (updatedGallery) {

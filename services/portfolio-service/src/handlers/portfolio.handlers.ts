@@ -1,5 +1,6 @@
 import { FastifyRequest, FastifyReply } from 'fastify';
 import { PortfolioService } from '../services/portfolio.service.js';
+import { StoryService } from '../services/story.service.js';
 import {
   CreatePortfolioRequest,
   UpdatePortfolioRequest,
@@ -7,11 +8,11 @@ import {
 } from '@tempsdarret/shared/schemas/portfolio.schema';
 import { ZodError } from 'zod';
 
-const isPhotographer = (request: FastifyRequest): boolean =>
-  request.session?.role === 'photographer';
-
 export class PortfolioHandlers {
-  constructor(private readonly portfolioService: PortfolioService) {}
+  constructor(
+    private readonly portfolioService: PortfolioService,
+    private readonly stories: StoryService
+  ) {}
 
   async createPortfolio(
     request: FastifyRequest<{ Body: CreatePortfolioRequest & { photographerId: string } }>,
@@ -50,8 +51,7 @@ export class PortfolioHandlers {
     try {
       const portfolio = await this.portfolioService.getPortfolio(request.params.portfolioId);
 
-      // By id only what is listed publicly; an unlisted portfolio needs its link
-      if (portfolio === null || (portfolio.visibility !== 'public' && !isPhotographer(request))) {
+      if (portfolio === null) {
         return reply.code(404).send({
           code: 404,
           message: 'Portfolio not found'
@@ -76,7 +76,7 @@ export class PortfolioHandlers {
     try {
       const portfolio = await this.portfolioService.getPortfolioBySlug(request.params.urlSlug);
 
-      if (portfolio === null || (portfolio.visibility === 'private' && !isPhotographer(request))) {
+      if (portfolio === null) {
         return reply.code(404).send({
           code: 404,
           message: 'Portfolio not found'
@@ -100,6 +100,7 @@ export class PortfolioHandlers {
   ): Promise<FastifyReply> {
     try {
       const portfolio = await this.portfolioService.updatePortfolio(request.params.portfolioId, request.body);
+      await this.stories.announcePortfolio(request.params.portfolioId);
 
       if (portfolio === null) {
         return reply.code(404).send({
@@ -143,7 +144,6 @@ export class PortfolioHandlers {
 
       const { portfolios, total } = await this.portfolioService.listPortfolios({
         ...request.query,
-        ...(!isPhotographer(request) && { visibility: 'public' as const }),
         page,
         limit
       });
@@ -175,6 +175,7 @@ export class PortfolioHandlers {
   ): Promise<FastifyReply> {
     try {
       const deleted = await this.portfolioService.deletePortfolio(request.params.portfolioId);
+      await this.stories.announcePortfolio(request.params.portfolioId);
 
       if (!deleted) {
         return reply.code(404).send({

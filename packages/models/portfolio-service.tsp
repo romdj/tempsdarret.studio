@@ -68,6 +68,50 @@ model Portfolio {
   ...Timestamps
 }
 
+@doc("Texts shown on the English site")
+model EnglishTexts {
+  title?: string;
+  description?: string;
+}
+
+@doc("Photo of a published story, served by file-service")
+model StoryPhoto {
+  id: string;
+  width: int32;
+  height: int32;
+  caption?: string;
+}
+
+@doc("Texts of a story in one language")
+model StoryTexts {
+  title: string;
+  description?: string;
+}
+
+@doc("Published gallery as a visitor sees it")
+model StorySummary {
+  category: string;
+  slug: string;
+  fr: StoryTexts;
+  en: StoryTexts;
+  cover: StoryPhoto;
+  photoCount: int32;
+}
+
+model Story {
+  ...StorySummary;
+  photos: StoryPhoto[];
+}
+
+@doc("Photos of a story, in order. Replaces the previous ones")
+model SetGalleryPhotosRequest {
+  photos: {
+    fileId: string;
+    caption?: string;
+    isCover?: boolean;
+  }[];
+}
+
 @doc("Gallery model")
 model Gallery {
   @key
@@ -87,6 +131,12 @@ model Gallery {
   @minLength(1)
   @maxLength(200)
   title: string;
+  
+  @doc("Address of the story within its category; made from the title when left out")
+  slug?: string;
+  
+  @doc("English texts; the others are in French")
+  en?: EnglishTexts;
   
   @doc("Gallery description")
   @maxLength(1000)
@@ -214,6 +264,12 @@ model CreateGalleryRequest {
   @maxLength(200)
   title: string;
   
+  @doc("Address of the story within its category; made from the title when left out")
+  slug?: string;
+  
+  @doc("English texts; the others are in French")
+  en?: EnglishTexts;
+  
   @doc("Gallery description")
   @maxLength(1000)
   description?: string;
@@ -278,6 +334,13 @@ model GalleryQuery {
   ...PaginationQuery
 }
 
+@doc("Gallery changes")
+model UpdateGalleryRequest {
+  ...OptionalProperties<CreateGalleryRequest>;
+  isPublished?: boolean;
+  displayOrder?: int32;
+}
+
 @route("/portfolios")
 interface PortfolioOperations {
   @post
@@ -322,7 +385,7 @@ interface GalleryOperations {
   
   @patch
   @doc("Update gallery")
-  updateGallery(@path galleryId: string, @body update: CreateGalleryRequest): SuccessResponse<Gallery> | ApiError;
+  updateGallery(@path galleryId: string, @body update: UpdateGalleryRequest): SuccessResponse<Gallery> | ApiError;
   
   @post
   @route("/{galleryId}/images")
@@ -337,4 +400,22 @@ interface GalleryOperations {
   @delete
   @doc("Delete gallery")
   deleteGallery(@path galleryId: string): SuccessResponse<{deleted: boolean}> | ApiError;
+  
+  @put
+  @route("/{galleryId}/photos")
+  @doc("Choose the photos of a gallery")
+  setGalleryPhotos(@path galleryId: string, @body request: SetGalleryPhotosRequest): SuccessResponse<{photoCount: int32}> | ApiError;
+}
+
+@doc("The public site. No sign-in needed")
+@route("/stories")
+interface StoryOperations {
+  @get
+  @doc("Published stories, in the order to show them")
+  listStories(): SuccessResponse<StorySummary[]> | ApiError;
+  
+  @get
+  @route("/{category}/{slug}")
+  @doc("One story with its photos")
+  getStory(@path category: string, @path slug: string): SuccessResponse<Story> | ApiError;
 }

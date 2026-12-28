@@ -7,6 +7,14 @@ export const PortfolioVisibilitySchema = z.enum(['public', 'private', 'unlisted'
 // Maps to TypeSpec GalleryType enum
 export const GalleryTypeSchema = z.enum(['client_gallery', 'portfolio_showcase', 'featured_work']);
 
+const SlugSchema = z.string().regex(/^[a-z0-9]+(-[a-z0-9]+)*$/).max(60);
+
+// The base texts are in French; these replace them on the English site
+export const EnglishTextsSchema = z.object({
+  title: z.string().min(1).max(200).optional(),
+  description: z.string().max(1000).optional()
+});
+
 // Maps to TypeSpec Portfolio model
 export const PortfolioSchema = z.object({
   id: z.string(),
@@ -28,7 +36,9 @@ export const GallerySchema = z.object({
   shootId: z.string().optional(),
   type: GalleryTypeSchema,
   title: z.string().min(1).max(200),
+  slug: SlugSchema.optional(),
   description: z.string().max(1000).optional(),
+  en: EnglishTextsSchema.optional(),
   coverImageUrl: z.string().url().optional(),
   displayOrder: z.number().int().default(0),
   isPublished: z.boolean().default(false),
@@ -75,11 +85,29 @@ export const CreateGalleryRequestSchema = z.object({
   shootId: z.string().optional(),
   type: GalleryTypeSchema,
   title: z.string().min(1).max(200),
+  /** Its address on the site; made from the title when left out */
+  slug: SlugSchema.optional(),
   description: z.string().max(1000).optional(),
+  en: EnglishTextsSchema.optional(),
   coverImageUrl: z.string().url().optional(),
   password: z.string().optional(),
-  expiresAt: z.date().optional(),
+  expiresAt: z.coerce.date().optional(),
   allowDownloads: z.boolean().optional()
+});
+
+// Maps to TypeSpec UpdateGalleryRequest
+export const UpdateGalleryRequestSchema = CreateGalleryRequestSchema.partial().extend({
+  isPublished: z.boolean().optional(),
+  displayOrder: z.number().int().optional()
+});
+
+/** The photos of a story, in order. Replaces the previous ones. */
+export const SetGalleryPhotosRequestSchema = z.object({
+  photos: z.array(z.object({
+    fileId: z.string().min(1),
+    caption: z.string().max(500).optional(),
+    isCover: z.boolean().optional()
+  })).max(200)
 });
 
 // Maps to TypeSpec AddGalleryImagesRequest
@@ -116,6 +144,8 @@ export type GalleryImage = z.infer<typeof GalleryImageSchema>;
 export type CreatePortfolioRequest = z.infer<typeof CreatePortfolioRequestSchema>;
 export type UpdatePortfolioRequest = z.infer<typeof UpdatePortfolioRequestSchema>;
 export type CreateGalleryRequest = z.infer<typeof CreateGalleryRequestSchema>;
+export type UpdateGalleryRequest = z.infer<typeof UpdateGalleryRequestSchema>;
+export type SetGalleryPhotosRequest = z.infer<typeof SetGalleryPhotosRequestSchema>;
 export type AddGalleryImagesRequest = z.infer<typeof AddGalleryImagesRequestSchema>;
 export type PortfolioQuery = z.infer<typeof PortfolioQuerySchema>;
 export type GalleryQuery = z.infer<typeof GalleryQuerySchema>;

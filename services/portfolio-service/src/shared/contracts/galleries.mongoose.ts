@@ -19,6 +19,8 @@ const GallerySchema = new Schema<IGalleryDocument>(
       index: true
     },
     title: { type: String, required: true, maxlength: 200 },
+    slug: { type: String },
+    en: { type: { title: String, description: String }, _id: false },
     description: { type: String, maxlength: 1000 },
     coverImageUrl: { type: String },
     displayOrder: { type: Number, default: 0 },
@@ -33,6 +35,12 @@ const GallerySchema = new Schema<IGalleryDocument>(
     toJSON: { virtuals: true },
     toObject: { virtuals: true }
   }
+);
+
+// Two stories of a category cannot share an address
+GallerySchema.index(
+  { portfolioId: 1, slug: 1 },
+  { unique: true, partialFilterExpression: { slug: { $exists: true } } }
 );
 
 export const GalleryModel = mongoose.model<IGalleryDocument>('Gallery', GallerySchema);

@@ -6,31 +6,45 @@ import {
 } from '../shared/contracts/galleries.mongoose.js';
 import {
   CreateGalleryRequest,
+  UpdateGalleryRequest,
   GalleryQuery,
   AddGalleryImagesRequest
 } from '@tempsdarret/shared/schemas/portfolio.schema';
 import { generateGalleryId, generateGalleryImageId } from '../shared/utils/id.js';
 
-export type GalleryListQuery = GalleryQuery & {
-  /** Only what a visitor who is not signed in may see */
-  publicOnly?: boolean;
-};
+export type GalleryListQuery = GalleryQuery;
 
 export class GalleryRepository {
   async create(galleryData: CreateGalleryRequest): Promise<IGalleryDocument> {
     const galleryDoc = new GalleryModel({
       id: generateGalleryId(),
-      ...galleryData
+      ...galleryData,
+      ...(galleryData.type !== 'client_gallery' && {
+        slug: galleryData.slug ?? await this.freeSlug(galleryData.portfolioId, galleryData.title)
+      })
     });
 
     return await galleryDoc.save();
+  }
+
+  /** "Emma & Louis" becomes emma-louis, or emma-louis-2 when that is taken. */
+  private async freeSlug(portfolioId: string, title: string): Promise<string> {
+    const base = title
+      .normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+      .toLowerCase().replace(/[^a-z0-9]+/g, '-')
+      .slice(0, 50).replace(/^-+|-+$/g, '') || 'story';
+    let slug = base;
+    for (let n = 2; await GalleryModel.exists({ portfolioId, slug }); n++) {
+      slug = `${base}-${n}`;
+    }
+    return slug;
   }
 
   async findById(galleryId: string): Promise<IGalleryDocument | null> {
     return await GalleryModel.findOne({ id: galleryId }).exec();
   }
 
-  async updateById(galleryId: string, updateData: Partial<CreateGalleryRequest>): Promise<IGalleryDocument | null> {
+  async updateById(galleryId: string, updateData: UpdateGalleryRequest): Promise<IGalleryDocument | null> {
     return await GalleryModel.findOneAndUpdate(
       { id: galleryId },
       updateData,
@@ -43,11 +57,7 @@ export class GalleryRepository {
       ...(query.portfolioId && { portfolioId: query.portfolioId }),
       ...(query.shootId && { shootId: query.shootId }),
       ...(query.type && { type: query.type }),
-      ...(query.isPublished !== undefined && { isPublished: query.isPublished }),
-      ...(query.publicOnly && {
-        isPublished: true,
-        type: query.type && query.type !== 'client_gallery' ? query.type : { $ne: 'client_gallery' }
-      })
+      ...(query.isPublished !== undefined && { isPublished: query.isPublished })
     };
 
     const skip = ((query.page ?? 1) - 1) * (query.limit ?? 20);
@@ -65,6 +75,7 @@ export class GalleryRepository {
   }
 
   async deleteById(galleryId: string): Promise<boolean> {
+    await GalleryImageModel.deleteMany({ galleryId });
     const result = await GalleryModel.deleteOne({ id: galleryId }).exec();
     return result.deletedCount > 0;
   }
