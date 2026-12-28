@@ -7,6 +7,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { config } from '../../src/config/index.js';
 import { buildApp } from '../../src/main.js';
 import { guestEventHandlers } from '../../src/persistence/guests.js';
+import { portfolioEventHandlers } from '../../src/persistence/public-photos.js';
 import { shootEventHandlers } from '../../src/persistence/shoots.js';
 
 let server: Awaited<ReturnType<typeof buildApp>>;
@@ -30,9 +31,9 @@ const filesOnDisk = async (): Promise<string[]> => {
   const entries = await fs.readdir(dir, { recursive: true, withFileTypes: true });
   return entries.filter(entry => entry.isFile()).map(entry => entry.name).sort();
 };
-const upload = async (): Promise<number> => (await server.app.inject({
+const upload = async (shootId = 'shoot'): Promise<number> => (await server.app.inject({
   method: 'POST', url: '/files', headers: { 'content-type': 'multipart/form-data; boundary=x' },
-  payload: '--x\r\nContent-Disposition: form-data; name="shootId"\r\n\r\nshoot\r\n' +
+  payload: '--x\r\nContent-Disposition: form-data; name="shootId"\r\n\r\n' + shootId + '\r\n' +
     '--x\r\nContent-Disposition: form-data; name="file"; filename="late.jpg"\r\n' +
     'Content-Type: image/jpeg\r\n\r\nphoto\r\n--x--\r\n'
 })).statusCode;
@@ -82,6 +83,37 @@ it('removes the photos, web sizes and ZIPs of a deleted shoot, and nothing else'
     expect(await mongoose.model('Archive').countDocuments({ shootId: 'shoot' })).toBe(0);
   });
   expect((await server.app.inject({ url: '/files/c/download', headers: client })).statusCode).toBe(200);
+});
+
+it('shows visitors the web sizes of published photos and nothing else', async () => {
+  // signIn() signs every request in, so a visitor sends an empty token
+  const visit = async (url: string, extra = {}) =>
+    server.app.inject({ url, headers: { authorization: '', ...extra } });
+  expect((await visit('/files/a/public?resolution=thumb')).statusCode).toBe(404);
+
+  await portfolioEventHandlers['gallery.public-photos']({ galleryId: 'g', fileIds: ['a', 'c'] });
+
+  const photo = await visit('/files/a/public?resolution=thumb');
+  expect(photo.statusCode).toBe(200);
+  expect(photo.body).toBe('thumb');
+  expect(photo.headers).toMatchObject({ 'content-type': 'image/jpeg', 'cache-control': 'public, max-age=3600' });
+  const again = await visit('/files/a/public?resolution=thumb', { 'if-none-match': photo.headers.etag });
+  expect(again.statusCode).toBe(304);
+  for (const url of [
+    '/files/b/public?resolution=thumb', '/files/a/public?resolution=original', '/files/a/public?resolution=../a'
+  ]) {
+    expect((await visit(url)).statusCode, url).toBe(404);
+  }
+  expect((await visit('/files/a/download?resolution=thumb')).statusCode).toBe(401);
+
+  await portfolioEventHandlers['gallery.public-photos']({ galleryId: 'g', fileIds: ['c'] });
+  expect((await visit('/files/a/public?resolution=thumb')).statusCode).toBe(404);
+  await portfolioEventHandlers['gallery.public-photos']({ galleryId: 'g', fileIds: [] });
+  expect((await visit('/files/c/public?resolution=thumb')).statusCode).toBe(404);
+});
+
+it('accepts photos for the public site without a shoot', async () => {
+  expect(await upload('website')).toBe(201);
 });
 
 it('finishes after a restart, and tries again when the disk refuses', async () => {

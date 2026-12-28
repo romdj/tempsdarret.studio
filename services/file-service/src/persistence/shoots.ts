@@ -13,8 +13,14 @@ const Shoot = model('FileShoot', new Schema({
   needsCleanup: Boolean
 }, { versionKey: false }));
 
+/**
+ * Photos of the public site that belong to no client are uploaded under this
+ * name. It is not a shoot: it has no client, and nobody is emailed about it.
+ */
+export const WEBSITE = 'website';
+
 export const shootExists = async (shootId: string): Promise<boolean> =>
-  typeof shootId === 'string' && await Shoot.exists({ _id: shootId, deleted: { $ne: true } }) !== null;
+  shootId === WEBSITE || typeof shootId === 'string' && await Shoot.exists({ _id: shootId, deleted: { $ne: true } }) !== null;
 
 export const isDelivered = async (shootId: string): Promise<boolean> =>
   await Shoot.exists({ _id: shootId, isDelivered: true, deleted: { $ne: true } }) !== null;

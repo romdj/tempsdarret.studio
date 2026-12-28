@@ -10,9 +10,11 @@ import { sessionEventHandlers, SESSION_TOPIC } from '@tempsdarret/shared/auth';
 import { createKafka, KafkaEventPublisher, OutboxPublisher, KafkaConsumer, type EventPublisher } from '@tempsdarret/shared/messaging';
 import { config } from './config/index.js';
 import { createServer } from './server.js';
+import { registerPublicPhotoRoute } from './handlers/public-photo.routes.js';
 import { FileHandlers } from './handlers/FileHandlers.js';
 import type { CreateArchiveRequest, FileQuery } from './shared/contracts/files.api.js';
 import { guestEventHandlers } from './persistence/guests.js';
+import { portfolioEventHandlers } from './persistence/public-photos.js';
 import { shootEventHandlers } from './persistence/shoots.js';
 import { FileService } from './services/FileService.js';
 import { StorageService } from './services/StorageService.js';
@@ -152,6 +154,7 @@ export async function buildApp(eventPublisher: EventPublisher = noopPublisher): 
   const handlers = new FileHandlers(services.fileService, services.archiveService);
   const app = await createServer();
   await setupRoutes(app, handlers);
+  registerPublicPhotoRoute(app, services.fileService);
   const stopProcessing = await services.fileService.startProcessing(config.processing.concurrency);
   const stopArchives = await services.archiveService.startProcessing();
   const stopCleanup = new ShootCleanup(models.fileModel, services.storageService, services.archiveService).start();
@@ -175,9 +178,10 @@ async function main(): Promise<void> {
     const consumer = new KafkaConsumer(kafka, 'file-service', {
       ...sessionEventHandlers,
       ...guestEventHandlers,
-      ...shootEventHandlers
+      ...shootEventHandlers,
+      ...portfolioEventHandlers
     });
-    await consumer.start(['shoots', 'invitations', SESSION_TOPIC]);
+    await consumer.start(['shoots', 'invitations', 'galleries', SESSION_TOPIC]);
 
     fastify.addHook('onClose', async () => {
       await consumer.stop();
