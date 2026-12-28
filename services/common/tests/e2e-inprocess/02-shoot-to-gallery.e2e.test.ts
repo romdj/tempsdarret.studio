@@ -1,5 +1,5 @@
 import { spawn, type ChildProcess } from 'node:child_process';
-import { mkdtemp, rm } from 'node:fs/promises';
+import { mkdtemp, readdir, rm } from 'node:fs/promises';
 import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -20,7 +20,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 const MONGO_URI = process.env.E2E_MONGO_URI ??
   'mongodb://admin:admin_password@localhost:27017/tempsdarret-e2e?authSource=admin';
 const KAFKA_BROKERS = process.env.E2E_KAFKA_BROKERS ?? 'localhost:9093';
-const TOPICS = ['shoots', 'users', 'files', 'invitations', 'notifications', 'magic-links', 'portfolio', 'archives'];
+const TOPICS = ['shoots', 'users', 'files', 'invitations', 'notifications', 'magic-links', 'portfolio', 'archives', 'sessions'];
 const APP_BASE_URL = 'https://gallery.example.com';
 const STUDIO = 'studio@example.com';
 const RUN = Date.now();
@@ -123,7 +123,7 @@ describe('E2E: shoot → email → gallery → favourite → download', () => {
     (Object.keys(PORTS) as Service[]).forEach(start);
 
     // HTTP answers once a service is up; its consumer group must be stable too
-    const consumers = ['user', 'invitation', 'shoot', 'file', 'notification'].map((s) => `${s}-service`);
+    const consumers = ['user', 'invitation', 'portfolio', 'shoot', 'file', 'notification'].map((s) => `${s}-service`);
     try {
       await vi.waitFor(async () => {
         for (const service of Object.keys(PORTS) as Service[]) {
@@ -287,5 +287,43 @@ describe('E2E: shoot → email → gallery → favourite → download', () => {
     const stranger = await signIn(await emailedToken('invitation.created', 'magicLinkUrl', other));
     expect((await call('shoot', 'GET', `/shoots/${shootId}/gallery`, stranger.accessToken)).status).toBe(404);
     expect((await call('file', 'GET', `/files/${photos[0].id}/download`, stranger.accessToken)).status).toBe(404);
-  }, 60000);
+
+    // Emma lost the device she first signed in on: the studio signs it out everywhere
+    const url = `/sessions?email=${encodeURIComponent(emma)}`;
+    const devices = (await (await call('invitation', 'GET', url, studio.accessToken)).json() as Json).data;
+    expect(devices).toHaveLength(2);
+    expect((await call('shoot', 'GET', '/shoots', invited.accessToken)).status).toBe(200);
+    expect((await call('invitation', 'DELETE', `/sessions/${devices[1].id}`, studio.accessToken)).status).toBe(204);
+    await eventually(async () => {
+      for (const [service, path] of [
+        ['invitation', '/sessions'], ['shoot', '/shoots'], ['file', `${photo}?resolution=thumb`],
+        ['user', '/users'], ['notification', '/emails']
+      ] as const) {
+        expect((await call(service, 'GET', path, invited.accessToken)).status, service).toBe(401);
+      }
+    });
+    expect((await call('shoot', 'GET', `/shoots/${shootId}/gallery`, client.accessToken)).status).toBe(200);
+
+    // The studio deletes the shoot: nothing opens any more, and nothing is left on the disk
+    await call('invitation', 'POST', '/invitations/guests', client.accessToken, { shootId, email: aunt });
+    const unusedLink = await eventually(() => {
+      const links = events.filter((e) => e.eventType === 'guest.invited' && e.guestEmail === aunt);
+      expect(links).toHaveLength(2);
+      return String(links[1].magicLinkUrl).split('/').pop();
+    });
+    expect((await call('shoot', 'DELETE', `/shoots/${shootId}`, studio.accessToken)).status).toBe(200);
+    await eventually(async () => {
+      expect((await call('invitation', 'GET', `/magic-link/${unusedLink}`)).status).toBe(401);
+      for (const [service, path] of [
+        ['shoot', `/shoots/${shootId}/gallery`], ['file', photo], ['file', `/files/archives/${id}/download`]
+      ] as const) {
+        expect((await call(service, 'GET', path, client.accessToken)).status, path).toBe(404);
+        expect((await call(service, 'GET', path, studio.accessToken)).status, path).toBe(404);
+      }
+      const left = await readdir(storage, { recursive: true, withFileTypes: true });
+      expect(left.filter((entry) => entry.isFile()).map((entry) => entry.name)).toEqual([]);
+      const emails = await call('notification', 'GET', `/emails?shootId=${shootId}`, studio.accessToken);
+      expect((await emails.json() as Json).data).toEqual([]);
+    });
+  }, 90000);
 });

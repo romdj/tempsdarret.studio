@@ -22,7 +22,7 @@ const MONGO_URI =
   process.env.E2E_MONGO_URI ??
   'mongodb://admin:admin_password@localhost:27017/tempsdarret-e2e?authSource=admin';
 const KAFKA_BROKERS = process.env.E2E_KAFKA_BROKERS ?? 'localhost:9093';
-const TOPICS = ['shoots', 'users', 'invitations', 'notifications', 'magic-links'];
+const TOPICS = ['shoots', 'users', 'invitations', 'notifications', 'magic-links', 'sessions'];
 
 // The services read these at import time — must be set before importing them.
 process.env.MONGO_URI = MONGO_URI;
