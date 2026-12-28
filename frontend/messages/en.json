@@ -115,5 +115,10 @@
 	"status_failed": "Not delivered",
 	"status_simulated": "Simulated: no email provider is set up, so nobody received it",
 	"email_link_expired": "The link in this email has expired. A new one can be sent from “Client access”.",
-	"action_failed": "That did not work. It can be tried again."
+	"action_failed": "That did not work. It can be tried again.",
+	"delete_shoot": "Delete this shoot",
+	"delete_shoot_warning": "Everything is erased for good: the images ({count}), the RAW files, the ZIPs and the client’s favourites. The links sent to {email} and any guests stop working. Nothing can be recovered.",
+	"delete_shoot_type": "To confirm, type the title: {title}",
+	"delete_shoot_busy": "You can delete the shoot once the upload is finished.",
+	"delete_shoot_confirm": "Delete for good"
 }

@@ -6,6 +6,7 @@
 	import { localizeHref } from '$lib/paraglide/runtime';
 	import { deliverShoot, updateShoot, type Email, type Invitation, type ShootDetails, type StoredFile } from './api';
 	import ClientAccess from './ClientAccess.svelte';
+	import DeleteShoot from './DeleteShoot.svelte';
 	import EmailList from './EmailList.svelte';
 	import Images from './Images.svelte';
 	import ShootForm from './ShootForm.svelte';
@@ -102,3 +103,5 @@
 	{#if emails.length === 0}<p>{m.no_emails()}</p>{/if}
 	<EmailList {emails} />
 {/if}
+
+<DeleteShoot {shoot} imageCount={gallery.photos.length} isBlocked={uploader.isActive} />

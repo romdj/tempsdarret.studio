@@ -53,6 +53,11 @@ export const updateShoot = async (id: string, body: Partial<ShootDetails>): Prom
 export const deliverShoot = async (id: string): Promise<Shoot> =>
 	data(request(`/shoots/${encodeURIComponent(id)}`, { method: 'PATCH', body: { status: 'delivered' } }));
 
+/** Erases the shoot with its files, ZIPs, links and emails. */
+export const deleteShoot = async (id: string): Promise<void> => {
+	await request(`/shoots/${encodeURIComponent(id)}`, { method: 'DELETE' });
+};
+
 const filePage = async (
 	query: Record<string, string>, send: Fetch
 ): Promise<{ data: StoredFile[]; pagination: { total: number; pages: number } }> =>

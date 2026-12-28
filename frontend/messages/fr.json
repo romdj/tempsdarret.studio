@@ -115,5 +115,10 @@
 	"status_failed": "Non remis",
 	"status_simulated": "Simulé : aucun service d’envoi n’est configuré, personne ne l’a reçu",
 	"email_link_expired": "Le lien de cet e-mail a expiré. Un nouveau lien peut être envoyé depuis « Accès du client ».",
-	"action_failed": "L’opération n’a pas abouti. Elle peut être tentée à nouveau."
+	"action_failed": "L’opération n’a pas abouti. Elle peut être tentée à nouveau.",
+	"delete_shoot": "Supprimer la séance",
+	"delete_shoot_warning": "Tout est effacé définitivement : les images ({count}), les fichiers RAW, les ZIP et les images préférées du client. Les liens envoyés à {email} et aux invités cessent de fonctionner. Rien ne pourra être récupéré.",
+	"delete_shoot_type": "Pour confirmer, recopier le titre : {title}",
+	"delete_shoot_busy": "La suppression sera possible une fois l’envoi des fichiers terminé.",
+	"delete_shoot_confirm": "Supprimer définitivement"
 }
