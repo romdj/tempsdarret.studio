@@ -22,6 +22,7 @@ import {
   archiveReadyEventSchema,
   guestInvitedEventSchema,
   magicLinkRequestedEventSchema,
+  shootDeletedEventSchema,
   shootUpdatedEventSchema,
   magicLinkExpiringEventSchema
 } from './shared/contracts/notifications.events.js';
@@ -52,6 +53,7 @@ export async function startService(): Promise<{ stop: () => Promise<void> }> {
     'guest.invited': (event) => handler.handleGuestInvited(guestInvitedEventSchema.parse(event)),
     'magic.link.requested': (event) => handler.handleMagicLinkRequested(magicLinkRequestedEventSchema.parse(event)),
     'shoot.updated': (event) => handler.handleShootUpdated(shootUpdatedEventSchema.parse(event)),
+    'shoot.deleted': (event) => emails.forgetShoot(shootDeletedEventSchema.parse(event).shootId),
     'magic.link.expiring': (event) => handler.handleMagicLinkExpiring(magicLinkExpiringEventSchema.parse(event))
   };
   const consumer = new KafkaConsumer(kafka, appConfig.serviceName, handlers);

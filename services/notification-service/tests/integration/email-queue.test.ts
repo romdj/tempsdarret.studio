@@ -68,6 +68,7 @@ describe('Email queue', () => {
     vi.spyOn(console, 'warn').mockImplementation(() => undefined);
     send.mockReset().mockResolvedValue(ok);
     publish.mockClear();
+    await mongoose.connection.collection('deleted-shoots').deleteMany({});
     await open();
   });
   afterEach(async () => {
@@ -157,6 +158,20 @@ describe('Email queue', () => {
     await eventually({ status: 'failed', lastError: 'The link expired before the email could be sent' });
     expect(send).toHaveBeenCalledOnce();
     expect(await queue.retry(email.id)).toBe('LINK_EXPIRED');
+  });
+
+  it('forgets the emails of a deleted shoot and sends no more of them', async () => {
+    send.mockResolvedValue(down);
+    await handler.handleInvitationCreated(invitation());
+    await handler.handleMagicLinkRequested(signIn(LINK));
+    await vi.waitFor(() => expect(send).toHaveBeenCalledTimes(2));
+
+    await queue.forgetShoot('s-1');
+    // This event was still on its way when the shoot was deleted
+    await handler.handleInvitationCreated(invitation('inv_2'));
+
+    await vi.waitFor(async () => expect(await queue.list({})).toMatchObject([{ recipient: 'emma@example.com' }]));
+    expect(await rows.countDocuments({ shootId: 's-1' })).toBe(0);
   });
 
   it('never calls a simulated email sent', async () => {

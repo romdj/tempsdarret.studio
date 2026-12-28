@@ -106,6 +106,11 @@ export const shootUpdatedEventSchema = z.object({
 });
 export type ShootUpdatedEvent = z.infer<typeof shootUpdatedEventSchema>;
 
+export const shootDeletedEventSchema = z.object({
+  eventType: z.literal('shoot.deleted'),
+  shootId: z.string()
+});
+
 export const magicLinkExpiringEventSchema = z.object({
   eventType: z.literal('magic.link.expiring'),
   language,

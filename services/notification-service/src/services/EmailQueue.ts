@@ -59,6 +59,8 @@ export interface QueueOptions {
  */
 export class EmailQueue {
   private readonly rows = mongoose.connection.collection<StoredEmail>('emails');
+  // Ids only, so an event that arrives late does not send an email about a deleted shoot
+  private readonly deletedShoots = mongoose.connection.collection<{ _id: string }>('deleted-shoots');
   private stopped = true;
   private worker?: Promise<void>;
   private wake?: () => void;
@@ -85,6 +87,10 @@ export class EmailQueue {
   }
 
   async add(message: NotificationMessage, options: QueueOptions): Promise<void> {
+    const { shootId } = message.metadata;
+    if (shootId !== undefined && await this.deletedShoots.findOne({ _id: shootId })) {
+      return;
+    }
     const recipient = message.recipient.email ?? '';
     const now = new Date();
     try {
@@ -96,7 +102,7 @@ export class EmailQueue {
           .digest('hex'),
         recipient,
         type: message.templateType,
-        shootId: message.metadata.shootId ?? null,
+        shootId: shootId ?? null,
         invitationId: options.invitationId ?? null,
         status: 'pending',
         attempts: 0,
@@ -116,6 +122,12 @@ export class EmailQueue {
       throw error;
     }
     this.notify();
+  }
+
+  /** Deletes the emails of a deleted shoot, sent or not: they hold addresses and links. */
+  async forgetShoot(shootId: string): Promise<void> {
+    await this.deletedShoots.updateOne({ _id: shootId }, { $set: { _id: shootId } }, { upsert: true });
+    await this.rows.deleteMany({ shootId });
   }
 
   async list(filter: { status?: EmailStatus; shootId?: string }): Promise<EmailRecord[]> {
