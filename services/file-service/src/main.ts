@@ -6,6 +6,7 @@
 import { fileURLToPath } from 'node:url';
 import { FastifyInstance } from 'fastify';
 import mongoose from 'mongoose';
+import { sessionEventHandlers, SESSION_TOPIC } from '@tempsdarret/shared/auth';
 import { createKafka, KafkaEventPublisher, OutboxPublisher, KafkaConsumer, type EventPublisher } from '@tempsdarret/shared/messaging';
 import { config } from './config/index.js';
 import { createServer } from './server.js';
@@ -172,10 +173,11 @@ async function main(): Promise<void> {
     await eventPublisher.connect();
 
     const consumer = new KafkaConsumer(kafka, 'file-service', {
+      ...sessionEventHandlers,
       ...guestEventHandlers,
       ...shootEventHandlers
     });
-    await consumer.start(['shoots', 'invitations']);
+    await consumer.start(['shoots', 'invitations', SESSION_TOPIC]);
 
     fastify.addHook('onClose', async () => {
       await consumer.stop();

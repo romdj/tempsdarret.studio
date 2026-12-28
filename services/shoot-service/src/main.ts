@@ -1,5 +1,6 @@
 import { FastifyInstance } from 'fastify';
 import { z } from 'zod';
+import { sessionEventHandlers, SESSION_TOPIC } from '@tempsdarret/shared/auth';
 import { createKafka, KafkaEventPublisher, OutboxPublisher, KafkaConsumer } from '@tempsdarret/shared/messaging';
 import { appConfig } from './config/app.config';
 import { dbConnection } from './config/database';
@@ -33,13 +34,14 @@ class ShootServiceApp {
       // Learn about photos from file-service, for the gallery
       const galleryService = new GalleryService(new PhotoRepository());
       this.consumer = new KafkaConsumer(kafka, appConfig.serviceName, {
+        ...sessionEventHandlers,
         ...guestEventHandlers,
         'file.processed': async (event) =>
           galleryService.handleFileProcessed(fileProcessedEventSchema.parse(event)),
         'file.deleted': async (event) =>
           galleryService.handleFileDeleted(z.object({ fileId: z.string() }).parse(event).fileId)
       });
-      await this.consumer.start(['files', 'invitations']);
+      await this.consumer.start(['files', 'invitations', SESSION_TOPIC]);
 
       await this.fastify.listen({ port: config.port, host: '0.0.0.0' });
       // eslint-disable-next-line no-console

@@ -3,6 +3,7 @@ import mongoose from 'mongoose';
 import { appConfig } from './config/app.config';
 import { UserService, shootCreatedEventSchema } from './services/user.service';
 import { UserRepository } from './persistence/user.repository';
+import { sessionEventHandlers, SESSION_TOPIC } from '@tempsdarret/shared/auth';
 import { createKafka, KafkaEventPublisher, OutboxPublisher, KafkaConsumer, type EventHandler } from '@tempsdarret/shared/messaging';
 import { ShootCreatedConsumer } from './events/consumers/shoot-created.consumer';
 import { createServer } from './server';
@@ -32,10 +33,11 @@ export async function startService(): Promise<{ stop: () => Promise<void> }> {
   // Consume shoot.created → create/verify client user (sequence diagram step 2).
   const shootCreatedConsumer = new ShootCreatedConsumer(userService);
   const handlers: Record<string, EventHandler> = {
+    ...sessionEventHandlers,
     'shoot.created': (event) => shootCreatedConsumer.handle(shootCreatedEventSchema.parse(event))
   };
   const consumer = new KafkaConsumer(kafka, appConfig.serviceName, handlers);
-  await consumer.start(['shoots']);
+  await consumer.start(['shoots', SESSION_TOPIC]);
 
   await app.listen({ port: appConfig.port, host: appConfig.host });
 

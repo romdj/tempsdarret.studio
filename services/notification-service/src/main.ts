@@ -8,6 +8,7 @@
 
 import { fileURLToPath } from 'node:url';
 import mongoose from 'mongoose';
+import { sessionEventHandlers, SESSION_TOPIC } from '@tempsdarret/shared/auth';
 import { createKafka, KafkaEventPublisher, OutboxPublisher, KafkaConsumer, type EventHandler } from '@tempsdarret/shared/messaging';
 import { appConfig } from './config/app.config.js';
 import { TemplateService } from './services/TemplateService.js';
@@ -47,6 +48,7 @@ export async function startService(): Promise<{ stop: () => Promise<void> }> {
 
   // Consume invitation/shoot events → save the email to send.
   const handlers: Record<string, EventHandler> = {
+    ...sessionEventHandlers,
     'invitation.created': (event) => handler.handleInvitationCreated(invitationCreatedEventSchema.parse(event)),
     'gallery.ready': (event) => handler.handleGalleryReady(galleryReadyEventSchema.parse(event)),
     'archive.ready': (event) => handler.handleArchiveReady(archiveReadyEventSchema.parse(event)),
@@ -57,7 +59,7 @@ export async function startService(): Promise<{ stop: () => Promise<void> }> {
     'magic.link.expiring': (event) => handler.handleMagicLinkExpiring(magicLinkExpiringEventSchema.parse(event))
   };
   const consumer = new KafkaConsumer(kafka, appConfig.serviceName, handlers);
-  await consumer.start(['invitations', 'shoots', 'magic-links', 'archives']);
+  await consumer.start(['invitations', 'shoots', 'magic-links', 'archives', SESSION_TOPIC]);
 
   const app = createServer(emails);
   await app.listen({ port: appConfig.port, host: appConfig.host });
