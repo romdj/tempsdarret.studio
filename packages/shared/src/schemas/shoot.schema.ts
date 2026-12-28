@@ -23,7 +23,8 @@ export const ShootSchema = z.object({
 // Maps to TypeSpec CreateShootRequest
 export const CreateShootRequestSchema = z.object({
   title: z.string().min(1).max(100),
-  clientEmail: EmailSchema,
+  // Sign-in looks addresses up in lower case
+  clientEmail: EmailSchema.toLowerCase(),
   photographerId: z.string(),
   scheduledDate: z.coerce.date().optional(),
   location: z.string().max(500).optional(),

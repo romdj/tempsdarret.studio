@@ -188,6 +188,13 @@ describe('Client gallery', () => {
     expect(await shared()).toEqual([]);
   });
 
+  it('keeps the client address in lower case, as sign-in looks it up', async () => {
+    const res = await asStudio('POST', '/shoots', {
+      title: 'Zoé', clientEmail: 'Zoe@Example.com', photographerId: 'p-1'
+    });
+    expect(res.json().data.clientEmail).toBe('zoe@example.com');
+  });
+
   it('announces the delivery once', async () => {
     await deliver();
     await deliver();
