@@ -43,17 +43,21 @@ export class GalleryService {
     await this.photoRepository.remove(fileId);
   }
 
-  async getGallery(shoot: Shoot, viewer: GalleryViewer): Promise<Gallery> {
-    const { id, title, status, scheduledDate, location } = shoot;
-    const photos = await this.photoRepository.findByShoot(id);
+  /** What anyone who may see the gallery may know about the shoot. */
+  describe({ id, title, status, scheduledDate, location }: Shoot): Gallery['shoot'] {
     return {
-      shoot: {
-        id,
-        title,
-        status,
-        ...(scheduledDate && { scheduledDate }),
-        ...(location !== undefined && { location })
-      },
+      id,
+      title,
+      status,
+      ...(scheduledDate && { scheduledDate }),
+      ...(location !== undefined && { location })
+    };
+  }
+
+  async getGallery(shoot: Shoot, viewer: GalleryViewer): Promise<Gallery> {
+    const photos = await this.photoRepository.findByShoot(shoot.id);
+    return {
+      shoot: this.describe(shoot),
       viewer,
       // The client's picks are theirs: guests do not see them
       photos: viewer === 'guest'

@@ -22,6 +22,9 @@ const GuestModel =
 export const isGuest = async (shootId: string, email: string): Promise<boolean> =>
   await GuestModel.exists({ shootId, email }) !== null;
 
+export const guestShootIds = async (email: string): Promise<string[]> =>
+  (await GuestModel.find({ email }).select('shootId').lean()).map(({ shootId }) => shootId);
+
 export const removeGuestsOf = async (shootId: string): Promise<void> => {
   await GuestModel.deleteMany({ shootId });
 };

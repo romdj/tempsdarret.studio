@@ -174,6 +174,20 @@ describe('Client gallery', () => {
     expect((await open()).statusCode).toBe(404);
   });
 
+  it('lists what was shared with a guest once delivered, without the client address', async () => {
+    const guest = { shootId, guestEmail: 'uncle@example.com' };
+    const headers = await authHeaders({ email: 'uncle@example.com', role: 'client', shootIds: [] });
+    const shared = async (): Promise<unknown> => (await app.inject({ url: '/shoots/shared', headers })).json().data;
+    await guestEventHandlers['guest.invited'](guest);
+    expect(await shared()).toEqual([]);
+
+    await deliver();
+    expect(await shared()).toEqual([{ id: shootId, title: 'Emma & Louis', status: 'delivered' }]);
+
+    await guestEventHandlers['guest.removed'](guest);
+    expect(await shared()).toEqual([]);
+  });
+
   it('announces the delivery once', async () => {
     await deliver();
     await deliver();

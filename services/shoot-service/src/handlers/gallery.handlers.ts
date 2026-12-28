@@ -1,7 +1,7 @@
 import { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { canAccessShoot, sessionOf, type Session } from '@tempsdarret/shared/auth';
 import { Shoot } from '@tempsdarret/shared/schemas/shoot.schema';
-import { isGuest } from '../persistence/guests';
+import { guestShootIds, isGuest } from '../persistence/guests';
 import { GalleryService, GalleryViewer } from '../services/gallery.service';
 import { ShootService } from '../services/shoot.service';
 
@@ -24,6 +24,16 @@ export class GalleryHandlers {
       return;
     }
     await reply.send({ data: await this.galleryService.getGallery(visible.shoot, visible.viewer) });
+  }
+
+  /** The delivered shoots someone shared with this person, without the client's details. */
+  async listShared(request: FastifyRequest, reply: FastifyReply): Promise<void> {
+    const ids = await guestShootIds(sessionOf(request).email);
+    const shoots = await Promise.all(ids.map(async (id) => this.shootService.getShoot(id)));
+    await reply.send({
+      data: shoots.flatMap((shoot) =>
+        shoot && isDelivered(shoot) ? [this.galleryService.describe(shoot)] : [])
+    });
   }
 
   async setFavourite(
@@ -53,10 +63,11 @@ export class GalleryHandlers {
     if (!shoot || !viewer) {
       return null;
     }
-    const isDelivered = shoot.status === 'delivered' || shoot.status === 'archived';
-    return viewer === 'photographer' || isDelivered ? { shoot, viewer } : null;
+    return viewer === 'photographer' || isDelivered(shoot) ? { shoot, viewer } : null;
   }
 }
+
+const isDelivered = ({ status }: Shoot): boolean => status === 'delivered' || status === 'archived';
 
 const viewerOf = async (session: Session, shootId: string): Promise<GalleryViewer | null> => {
   if (canAccessShoot(session, shootId)) {
@@ -69,6 +80,7 @@ export function registerGalleryRoutes(fastify: FastifyInstance, handlers: Galler
   const access = { config: { access: 'client' as const } };
   const favourite = '/shoots/:shootId/favourites/:photoId';
 
+  fastify.get('/shoots/shared', access, handlers.listShared.bind(handlers));
   fastify.get<{ Params: ShootParams }>('/shoots/:shootId/gallery', access, handlers.getGallery.bind(handlers));
   fastify.put<{ Params: PhotoParams }>(favourite, access, async (request, reply) =>
     handlers.setFavourite(request, reply, true));
