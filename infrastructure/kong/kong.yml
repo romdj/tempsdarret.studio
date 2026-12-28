@@ -74,6 +74,36 @@ services:
         strip_path: true
         preserve_host: false
 
+  - name: stories
+    url: http://portfolio-service:3004/stories
+    tags: [microservice, portfolio-service]
+    routes:
+      - name: stories
+        paths:
+          - /api/v1/stories
+        methods: [GET]
+        strip_path: true
+        preserve_host: false
+
+  - name: contact
+    url: http://notification-service:3007/contact
+    tags: [microservice, notification-service]
+    routes:
+      - name: contact
+        paths:
+          - /api/v1/contact
+        methods: [POST]
+        strip_path: true
+        preserve_host: false
+    plugins:
+      # Anyone can call it, and every call is an email
+      - name: rate-limiting
+        config:
+          minute: 5
+          hour: 20
+          policy: local
+          fault_tolerant: true
+
   - name: shoots
     url: http://shoot-service:3005/shoots
     tags: [microservice, shoot-service]

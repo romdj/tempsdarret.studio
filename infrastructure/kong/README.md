@@ -105,10 +105,10 @@ All services are accessible through Kong on port **8000**:
 |---------|-------|----------|
 | User Service | `/api/v1/users` | `http://user-service:3002` |
 | Invite Service | `/api/v1/invitations`, `/api/v1/magic-links`, `/api/v1/sessions` | `http://invitation-service:3003` |
-| Portfolio Service | `/api/v1/portfolios`, `/api/v1/galleries` | `http://portfolio-service:3004` |
+| Portfolio Service | `/api/v1/portfolios`, `/api/v1/galleries`, `/api/v1/stories` | `http://portfolio-service:3004` |
 | Shoot Service | `/api/v1/shoots` | `http://shoot-service:3005` |
 | File Service | `/api/v1/files` | `http://file-service:3006` |
-| Notification Service | `/api/v1/emails` | `http://notification-service:3007` |
+| Notification Service | `/api/v1/emails`, `/api/v1/contact` | `http://notification-service:3007` |
 
 ## Plugins Enabled
 

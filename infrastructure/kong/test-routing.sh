@@ -48,6 +48,8 @@ check /api/v1/magic-links/abc 3003/magic-link/abc
 check /api/v1/sessions/abc 3003/sessions/abc
 check /api/v1/portfolios/slug/mariages 3004/portfolios/slug/mariages
 check /api/v1/galleries/42/images 3004/galleries/42/images
+check /api/v1/stories/weddings/emma-louis 3004/stories/weddings/emma-louis
+check /api/v1/contact 3007/contact
 check "/api/v1/shoots?page=2" "3005/shoots?page=2"
 check "/api/v1/files/42/download?resolution=thumb" "3006/files/42/download?resolution=thumb"
 

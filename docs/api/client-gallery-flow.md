@@ -120,11 +120,15 @@ of it through `shoot.deleted` and deletes its own part:
 | shoot | the shoot, its gallery, favourites and guests |
 | file | originals, web sizes and ZIPs, in the background and until the disk accepts |
 | invitation | invitations and sign-in links, used or not |
+| portfolio | the story made from it, and its photos in other stories |
 | notification | its emails, with their addresses; those still waiting are not sent |
 
 Each keeps the id of the deleted shoot and nothing else about it, so an event
 that arrives late cannot bring anything back. The client's account and their
-other shoots stay, and so do portfolio galleries, which are published apart.
+other shoots stay.
+
+Its photos also leave the public site. A photo meant to stay there longer than
+the shoot has to be uploaded for the site itself (see [the public site](public-site.md)).
 
 ## Language of the emails
 
