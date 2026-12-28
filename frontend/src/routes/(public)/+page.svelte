@@ -73,7 +73,7 @@
 		<div class="relative mx-auto w-full max-w-[500px] md:order-1">
 			<span class="hairline -left-[70px] -top-[200px] bottom-0 hidden w-px lg:block"></span>
 			<span class="hairline -left-[70px] top-[52%] hidden h-px w-[70px] lg:block"></span>
-			<Photo picture={picture('romain')} sizes="(min-width: 768px) 500px, 90vw" position="50% 24%" class="arch aspect-[.82] w-full" />
+			<Photo picture={picture('romain')} sizes="(min-width: 768px) 500px, 90vw" class="arch aspect-[.82] w-full" />
 		</div>
 		<div class="flex flex-col items-center gap-6 text-center md:items-start md:text-left">
 			<h2 class="display">{m.about_teaser()}</h2>

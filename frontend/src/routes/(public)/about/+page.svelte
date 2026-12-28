@@ -15,7 +15,7 @@
 		<div class="relative mx-auto w-full max-w-[500px]">
 			<span class="hairline -right-[70px] -top-[200px] bottom-0 hidden w-px lg:block"></span>
 			<span class="hairline -right-[70px] top-[48%] hidden h-px w-[70px] lg:block"></span>
-			<Photo picture={picture('romain')} sizes="(min-width: 768px) 500px, 90vw" isFirst position="50% 24%" class="arch aspect-[.82] w-full" />
+			<Photo picture={picture('romain')} sizes="(min-width: 768px) 500px, 90vw" isFirst class="arch aspect-[.82] w-full" />
 		</div>
 		<div class="flex flex-col gap-6 self-center text-center md:pb-16 md:text-left">
 			<h1 class="display">{m.about_title()}</h1>
