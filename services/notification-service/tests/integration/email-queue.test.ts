@@ -19,6 +19,7 @@ describe('Email queue', () => {
   let mongo: MongoMemoryServer;
   let queue: EmailQueue;
   let handler: NotificationEventHandler;
+  let emailService: EmailService;
   const rows = mongoose.connection.collection('emails');
   const send = vi.fn<(message: NotificationMessage) => Promise<SendResult>>();
   const publish = vi.fn(async (_topic: string, _event: object, _key?: string) => undefined);
@@ -27,7 +28,8 @@ describe('Email queue', () => {
     queue = new EmailQueue({ send }, { publish });
     const templates = new TemplateService();
     vi.spyOn(templates, 'getTemplate').mockResolvedValue(null);
-    handler = new NotificationEventHandler(new EmailService(templates, queue));
+    emailService = new EmailService(templates, queue);
+    handler = new NotificationEventHandler(emailService);
     await queue.start();
   };
   /** The service restarts later, which is also how a test skips the wait between tries. */
@@ -174,6 +176,38 @@ describe('Email queue', () => {
     expect(await rows.countDocuments({ shootId: 's-1' })).toBe(0);
   });
 
+  describe('contact form', () => {
+    const write = async (payload: object, recipientEmail = 'studio@example.com') => {
+      const app = createServer(queue, { emails: emailService, recipientEmail });
+      const res = await app.inject({ method: 'POST', url: '/contact', payload });
+      await app.close();
+      return res.statusCode;
+    };
+    const visitor = { name: 'Léa & Tom', email: 'lea@example.com', message: 'L’été prochain ?\nC\'est <b>possible</b> ?' };
+
+    it('reaches the photographer once, who can reply to the visitor', async () => {
+      expect(await write(visitor)).toBe(202);
+      expect(await write(visitor)).toBe(202);
+      await eventually({ status: 'sent', type: 'contact-request', recipient: 'studio@example.com' });
+      expect(send).toHaveBeenCalledTimes(1);
+      const message = send.mock.calls[0]?.[0];
+      expect(message?.variables).toMatchObject({ replyTo: 'lea@example.com' });
+      expect(message?.content.subject).toBe('Message de Léa & Tom depuis le site');
+      expect(message?.content.message).toContain(visitor.message);
+      expect(message?.content.html).toContain('&lt;b&gt;possible');
+      expect(message?.content.html).toContain('white-space');
+    });
+
+    it('drops what a program fills in, and refuses what cannot be answered', async () => {
+      expect(await write({ ...visitor, website: 'https://spam.example' })).toBe(202);
+      expect(await write({ ...visitor, email: 'nobody' })).toBe(400);
+      expect(await write({ ...visitor, name: 'Léa\nBcc: x@example.com' })).toBe(400);
+      expect(await write({ ...visitor, message: ' ' })).toBe(400);
+      expect(await write(visitor, '')).toBe(503);
+      expect(await queue.list({})).toEqual([]);
+    });
+  });
+
   it('never calls a simulated email sent', async () => {
     send.mockResolvedValue({ success: true, simulated: true });
     await handler.handleInvitationCreated(invitation());
@@ -198,7 +232,7 @@ describe('Email queue', () => {
     send.mockResolvedValueOnce(refused);
     await handler.handleInvitationCreated(invitation());
     const { id } = await eventually({ status: 'failed' });
-    const app = createServer(queue);
+    const app = createServer(queue, { emails: emailService, recipientEmail: 'studio@example.com' });
     try {
       const headers = await authHeaders();
       const failed = await app.inject({ url: '/emails?status=failed&shootId=s-1', headers });

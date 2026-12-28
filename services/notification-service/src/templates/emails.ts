@@ -63,6 +63,11 @@ const EMAILS: Record<Language, Record<TemplateType, Email>> = {
       body: ['Votre lien vers la galerie « {{eventName}} » expire le {{formatDate expirationDate}}.'],
       button: { label: 'Ouvrir la galerie', url: '{{magicLinkUrl}}' }
     },
+    // To the photographer. Replying to it writes to the visitor.
+    'contact-request': {
+      subject: 'Message de {{name}} depuis le site',
+      body: ['{{name}} ({{email}}) vous écrit :', '{{message}}']
+    },
     welcome: {
       subject: 'Bienvenue chez Temps d’Arrêt',
       body: ['Votre espace est ouvert. Vous y retrouverez vos galeries.'],
@@ -105,6 +110,10 @@ const EMAILS: Record<Language, Record<TemplateType, Email>> = {
       body: ['Your link to the {{eventName}} gallery expires on {{formatDate expirationDate}}.'],
       button: { label: 'Open the gallery', url: '{{magicLinkUrl}}' }
     },
+    'contact-request': {
+      subject: 'Message from {{name}} on the website',
+      body: ['{{name}} ({{email}}) wrote:', '{{message}}']
+    },
     welcome: {
       subject: 'Welcome to Temps d’Arrêt',
       body: ['Your space is open. You will find your galleries there.'],
@@ -121,7 +130,7 @@ const typeset = (text: string, language: Language): string =>
 
 function build(language: Language, type: TemplateType, email: Email): NotificationTemplate {
   const { subject, body, button, after = [] } = email;
-  const paragraphs = (lines: string[]): string => lines.map((line) => `<p>${line}</p>`).join('\n');
+  const paragraphs = (lines: string[]): string => lines.map((line) => `<p style="white-space:pre-line">${line}</p>`).join('\n');
   const text = [
     GREETING[language], ...body, ...(button ? [`${button.label}${language === 'fr' ? ' :' : ':'} ${button.url}`] : []), ...after, 'Temps d’Arrêt'
   ].join('\n\n');

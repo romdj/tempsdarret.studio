@@ -39,8 +39,8 @@ describe('notification template seed script', () => {
     const writes = cms.create.mock.calls.map(([args]) => args as CreateArgs);
     const templates = writes.filter(({ collection }) => collection === 'notification-templates');
     const variables = writes.filter(({ collection }) => collection === 'template-variables');
-    expect(templates).toHaveLength(14);
-    expect(new Set(templates.map(({ data }) => `${data.language} ${data.type}`)).size).toBe(14);
+    expect(templates).toHaveLength(16);
+    expect(new Set(templates.map(({ data }) => `${data.language} ${data.type}`)).size).toBe(16);
     expect(new Set(templates.map(({ data }) => data.language))).toEqual(new Set(['fr', 'en']));
     for (const { data } of templates) {
       expect(data).toMatchObject({ channel: 'email', isActive: true });

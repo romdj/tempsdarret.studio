@@ -44,7 +44,8 @@ export async function startService(): Promise<{ stop: () => Promise<void> }> {
   const templateService = new TemplateService();
   const emails = new EmailQueue(new EmailRepository(appConfig.resend), eventPublisher);
   await emails.start();
-  const handler = new NotificationEventHandler(new EmailService(templateService, emails));
+  const emailService = new EmailService(templateService, emails);
+  const handler = new NotificationEventHandler(emailService);
 
   // Consume invitation/shoot events → save the email to send.
   const handlers: Record<string, EventHandler> = {
@@ -61,7 +62,7 @@ export async function startService(): Promise<{ stop: () => Promise<void> }> {
   const consumer = new KafkaConsumer(kafka, appConfig.serviceName, handlers);
   await consumer.start(['invitations', 'shoots', 'magic-links', 'archives', SESSION_TOPIC]);
 
-  const app = createServer(emails);
+  const app = createServer(emails, { emails: emailService, recipientEmail: appConfig.contactEmail });
   await app.listen({ port: appConfig.port, host: appConfig.host });
 
   // eslint-disable-next-line no-console

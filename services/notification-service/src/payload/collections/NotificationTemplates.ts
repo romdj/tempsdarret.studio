@@ -22,6 +22,7 @@ export const NotificationTemplates: CollectionConfig = {
         { label: 'Photos Ready', value: 'photos-ready' },
         { label: 'ZIP Ready', value: 'archive-ready' },
         { label: 'Shoot Update', value: 'shoot-update' },
+        { label: 'Contact Request', value: 'contact-request' },
         { label: 'Reminder', value: 'reminder' },
         { label: 'Welcome', value: 'welcome' },
         { label: 'Shoot Confirmation', value: 'shoot-confirmation' },

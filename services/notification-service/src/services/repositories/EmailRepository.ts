@@ -179,10 +179,10 @@ export class EmailRepository extends BaseNotificationRepository {
       throw new Error('Recipient email is required');
     }
 
-    // Send from the app's verified sender; the photographer (if known) is the
-    // reply-to so clients can respond to them directly.
+    // Send from the app's verified sender; the reply goes to the
+    // photographer, or to the visitor who used the contact form.
     const fromName = (message.variables.photographerName as string | undefined) ?? this.config.defaultFromName;
-    const photographerEmail = message.variables.photographerEmail as string | undefined;
+    const replyTo = (message.variables.replyTo ?? message.variables.photographerEmail) as string | undefined;
 
     const tags: { name: string; value: string }[] = [
       { name: 'template', value: message.templateType },
@@ -205,7 +205,7 @@ export class EmailRepository extends BaseNotificationRepository {
         'X-Correlation-ID': message.metadata.correlationId ?? '',
       },
       tags,
-      ...(photographerEmail ? { replyTo: photographerEmail } : {}),
+      ...(replyTo ? { replyTo } : {}),
       ...(message.content.attachments?.length
         ? { attachments: message.content.attachments.map(this.convertAttachment) }
         : {}),
@@ -229,6 +229,7 @@ export class EmailRepository extends BaseNotificationRepository {
       'shoot-update': '📝 Project Update',
       'reminder': '⏰ Gallery Access Reminder',
       'welcome': '👋 Welcome to Your Gallery',
+      'contact-request': 'Contact request',
     };
 
     return subjects[templateType as keyof typeof subjects] || 'Notification';
