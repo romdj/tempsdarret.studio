@@ -35,11 +35,11 @@
 </script>
 
 {#if problem}<p role="alert" class="mb-4">{problem}</p>{/if}
-<ul class="space-y-4">
+<ul class="border-b border-ink">
 	{#each emails as email (email.id)}
-		<li>
+		<li class="space-y-1 border-t border-ink py-4">
 			<p>{(types[email.type] ?? m.email_other)()}, {email.recipient}</p>
-			<p>{formatTime(email.createdAt)}. {statusOf(email)}</p>
+			<p class="italic">{formatTime(email.createdAt)}. {statusOf(email)}</p>
 			{#if email.status === 'failed'}
 				<button class="btn btn-sm" onclick={async () => retry(email.id)}>{m.upload_resend()}</button>
 			{/if}

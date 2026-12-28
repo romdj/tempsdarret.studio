@@ -14,6 +14,6 @@
 	};
 </script>
 
-<h1 class="mb-8 text-3xl">{m.new_shoot()}</h1>
+<h1 class="display mb-8">{m.new_shoot()}</h1>
 <p class="mb-4">{m.create_shoot_hint()}</p>
 <ShootForm submitLabel={m.create_shoot()} onsave={create} />

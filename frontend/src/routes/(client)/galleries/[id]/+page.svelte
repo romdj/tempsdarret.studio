@@ -3,8 +3,10 @@
 	import FavouriteButton from '$lib/components/FavouriteButton.svelte';
 	import ZipDownload from '$lib/components/ZipDownload.svelte';
 	import { formatDay } from '$lib/format';
+	import PhotoFlow from '$lib/look/PhotoFlow.svelte';
 	import { m } from '$lib/paraglide/messages';
 	import { localizeHref } from '$lib/paraglide/runtime';
+	import { srcsetOf } from '$lib/pictures';
 	import type { PageData } from './$types';
 
 	let { data }: { data: PageData } = $props();
@@ -21,43 +23,48 @@
 
 {#if data.gallery}
 	{@const { shoot, viewer } = data.gallery}
-	<h1 class="text-3xl">{shoot.title}</h1>
-	{#if shoot.scheduledDate}<p>{formatDay(shoot.scheduledDate)}</p>{/if}
+	<section class="flex flex-col items-center gap-3 bg-lake px-page py-[clamp(44px,5vw,72px)] text-center">
+		<h1 class="display display-xl">{shoot.title}</h1>
+		{#if shoot.scheduledDate}<p class="italic">{formatDay(shoot.scheduledDate)}</p>{/if}
+		<p class="italic">{m.photos_by_romain()}</p>
+		{#if data.archiveTypes.length > 0}
+			<ZipDownload shootId={shoot.id} types={data.archiveTypes} />
+		{/if}
+	</section>
 
-	{#if data.archiveTypes.length > 0}
-		<ZipDownload shootId={shoot.id} types={data.archiveTypes} />
-	{/if}
+	<section aria-label={m.tab_images()} class="px-[clamp(6px,3vw,48px)] pb-20 pt-[18px]">
+		{#if viewer !== 'guest'}
+			<p class="mb-6 flex flex-wrap justify-center gap-x-[34px]">
+				<button
+					class="label-caps border-b py-3.5 {onlyFavourites ? 'border-transparent' : 'border-ink'}"
+					aria-pressed={!onlyFavourites} onclick={() => { onlyFavourites = false; }}
+				>{m.show_all({ count: photos.length })}</button>
+				<button
+					class="label-caps border-b py-3.5 {onlyFavourites ? 'border-ink' : 'border-transparent'}"
+					aria-pressed={onlyFavourites} onclick={() => { onlyFavourites = true; }}
+				>
+					{viewer === 'client'
+						? m.show_my_favourites({ count: favourites.length })
+						: m.show_favourites({ count: favourites.length })}
+				</button>
+			</p>
+		{/if}
 
-	{#if viewer !== 'guest'}
-		<p class="my-4 flex gap-4">
-			<button aria-pressed={!onlyFavourites} class:font-semibold={!onlyFavourites} onclick={() => { onlyFavourites = false; }}>
-				{m.show_all({ count: photos.length })}
-			</button>
-			<button aria-pressed={onlyFavourites} class:font-semibold={onlyFavourites} onclick={() => { onlyFavourites = true; }}>
-				{viewer === 'client'
-					? m.show_my_favourites({ count: favourites.length })
-					: m.show_favourites({ count: favourites.length })}
-			</button>
-		</p>
-	{/if}
-
-	{#if shown.length === 0}
-		<p>{onlyFavourites ? m.no_favourites() : m.no_photos()}</p>
-	{/if}
-	<ul class="grid grid-cols-2 items-end gap-4 md:grid-cols-3 lg:grid-cols-4">
-		{#each shown as photo (photo.id)}
-			<li>
-				<a href={localizeHref(`/galleries/${shoot.id}/${photo.id}`)}>
+		{#if shown.length === 0}
+			<p class="py-10 text-center italic">{onlyFavourites ? m.no_favourites() : m.no_photos()}</p>
+		{/if}
+		<PhotoFlow items={shown} key={({ id }) => id} height="clamp(190px, 21vw, 300px)" maxHeight="clamp(420px, 34vw, 480px)">
+			{#snippet children(photo)}
+				<a href={localizeHref(`/galleries/${shoot.id}/${photo.id}`)} class="block h-full">
 					<img
-						src={photoUrl(photo.id, 'thumb')}
-						srcset="{photoUrl(photo.id, 'thumb')} 400w, {photoUrl(photo.id, 'medium')} 1200w"
-						sizes="(min-width: 1024px) 25vw, (min-width: 768px) 33vw, 50vw"
+						src={photoUrl(photo.id, 'medium')} srcset={srcsetOf(photo, (size) => photoUrl(photo.id, size))}
+						sizes="(min-width: 768px) {Math.round(26 * photo.width / photo.height)}vw, {photo.width > photo.height ? 100 : 60}vw"
 						width={photo.width} height={photo.height} alt={photo.filename} loading="lazy"
-						class="h-auto w-full"
+						class="h-full w-full bg-sand object-cover"
 					/>
 				</a>
-				{#if viewer !== 'guest'}<FavouriteButton shootId={shoot.id} {photo} />{/if}
-			</li>
-		{/each}
-	</ul>
+				{#if viewer !== 'guest'}<FavouriteButton shootId={shoot.id} {photo} isOnPhoto />{/if}
+			{/snippet}
+		</PhotoFlow>
+	</section>
 {/if}

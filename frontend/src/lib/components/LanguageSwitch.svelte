@@ -9,14 +9,14 @@
 	};
 </script>
 
-<span class="flex gap-2">
+<span class="label-caps flex gap-3">
 	{#each locales as locale (locale)}
 		<a
 			href={localizeHref(page.url.pathname + page.url.search, { locale })}
 			hreflang={locale}
 			lang={locale}
 			aria-current={locale === getLocale() ? 'true' : undefined}
-			class:font-semibold={locale === getLocale()}
+			class="py-3 underline-offset-8 hover:underline" class:underline={locale === getLocale()}
 			onclick={(event) => choose(event, locale)}>{locale.toUpperCase()}</a>
 	{/each}
 </span>

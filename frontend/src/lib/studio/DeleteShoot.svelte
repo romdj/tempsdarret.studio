@@ -40,13 +40,13 @@
 	};
 </script>
 
-<details class="mt-16 border-t border-base-300 pt-4">
-	<summary>{m.delete_shoot()}</summary>
+<details class="mt-16 border-t border-ink pt-5">
+	<summary class="label-caps">{m.delete_shoot()}</summary>
 	<form onsubmit={submit} class="mt-4 max-w-md space-y-4">
 		<p>{m.delete_shoot_warning({ count: imageCount, email: shoot.clientEmail ?? '' })}</p>
 		<label class="block">
 			{m.delete_shoot_type({ title: shoot.title })}
-			<input bind:value={typed} autocomplete="off" class="input input-bordered mt-1 w-full" />
+			<input bind:value={typed} autocomplete="off" class="input mt-2" />
 		</label>
 		{#if isBlocked}<p>{m.delete_shoot_busy()}</p>{/if}
 		{#if hasFailed}<p role="alert">{m.action_failed()}</p>{/if}

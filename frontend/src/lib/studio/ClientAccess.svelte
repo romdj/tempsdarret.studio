@@ -49,10 +49,10 @@
 
 {#if message}<p role="status" class="mb-4">{message}</p>{/if}
 {#if !isInvited}<p>{m.invitation_pending({ email: shoot.clientEmail ?? '' })}</p>{/if}
-<ul class="space-y-6">
+<ul class="border-b border-ink">
 	{#each people as person (person.id)}
 		{@const signedIn = devices[person.clientEmail]}
-		<li class="space-y-2">
+		<li class="space-y-3 border-t border-ink py-5 first:border-t-0 first:pt-0">
 			<p>
 				{person.clientEmail} ({person.role === 'guest' ? m.role_guest() : m.role_client()}).
 				{m.invited_on({ date: formatDate(person.createdAt) })}

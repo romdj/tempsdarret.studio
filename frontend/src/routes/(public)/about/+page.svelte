@@ -1,39 +1,32 @@
-<div class="container mx-auto px-4 py-16">
-	<div class="max-w-4xl mx-auto">
-		<h1 class="text-4xl font-bold mb-8">About Temps D'arrêt Studio</h1>
+<script lang="ts">
+	import Band from '$lib/look/Band.svelte';
+	import Photo from '$lib/look/Photo.svelte';
+	import { m } from '$lib/paraglide/messages';
+	import { localizeHref } from '$lib/paraglide/runtime';
+	import { picture } from '$lib/pictures';
+</script>
 
-		<div class="prose lg:prose-xl">
-			<p class="lead">
-				Temps D'arrêt Studio is dedicated to capturing life's most precious moments with
-				authenticity and artistry.
-			</p>
+<svelte:head>
+	<title>{m.about()} · Temps d’Arrêt</title>
+</svelte:head>
 
-			<h2>Our Philosophy</h2>
-			<p>
-				We believe in creating timeless images that tell your unique story. Every photograph is
-				crafted with attention to detail, emotion, and the beauty of the moment.
-			</p>
-
-			<h2>Services</h2>
-			<ul>
-				<li>Wedding Photography - Full day coverage with engagement sessions</li>
-				<li>Portrait Sessions - Individual, family, and professional headshots</li>
-				<li>Landscape Photography - Fine art prints and commissioned work</li>
-				<li>Corporate Events - Professional event documentation</li>
-				<li>Photo Editing - Retouching and color grading services</li>
-				<li>Video Production - Aftermovie and highlight reels</li>
-			</ul>
-
-			<h2>Client Experience</h2>
-			<p>
-				After your session, you'll receive a secure, passwordless link to your private gallery
-				where you can view, select, and download your photos including RAW files for professional
-				use.
-			</p>
+<section class="overflow-hidden bg-beige">
+	<div class="page grid items-end gap-x-[clamp(48px,9vw,140px)] gap-y-11 pb-16 pt-[clamp(56px,6vw,88px)] md:grid-cols-2 md:pb-0">
+		<div class="relative mx-auto w-full max-w-[500px]">
+			<span class="hairline -right-[70px] -top-[200px] bottom-0 hidden w-px lg:block"></span>
+			<span class="hairline -right-[70px] top-[48%] hidden h-px w-[70px] lg:block"></span>
+			<Photo picture={picture('romain')} sizes="(min-width: 768px) 500px, 90vw" isFirst position="50% 24%" class="arch aspect-[.82] w-full" />
 		</div>
-
-		<div class="mt-12">
-			<a href="/contact" class="btn btn-primary btn-lg">Book a Session</a>
+		<div class="flex flex-col gap-6 self-center text-center md:pb-16 md:text-left">
+			<h1 class="display">{m.about_title()}</h1>
+			<p class="italic">{m.romain_moments()}</p>
+			<p class="italic">{m.romain_goal()}</p>
+			<p class="italic">{m.romain_way()}</p>
 		</div>
 	</div>
-</div>
+</section>
+
+<Band
+	picture={picture('kaya-103')} script={m.band_script()} label={m.see_portfolio()}
+	href={localizeHref('/portfolio')} position="60% 30%"
+/>

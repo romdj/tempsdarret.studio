@@ -37,28 +37,28 @@
 </script>
 
 <form onsubmit={submit} class="max-w-md space-y-4">
-	<label class="block">
-		{m.field_title()}
-		<input required maxlength="100" bind:value={title} aria-describedby="title-hint" class="input input-bordered mt-1 w-full" />
+	<label class="field">
+		<span>{m.field_title()}</span>
+		<input required maxlength="100" bind:value={title} aria-describedby="title-hint" class="input" />
 		<small id="title-hint">{m.field_title_hint()}</small>
 	</label>
 	{#if !shoot}
-		<label class="block">
-			{m.field_client()}
-			<input type="email" required bind:value={clientEmail} class="input input-bordered mt-1 w-full" />
+		<label class="field">
+			<span>{m.field_client()}</span>
+			<input type="email" required bind:value={clientEmail} class="input" />
 		</label>
 	{/if}
-	<label class="block">
-		{m.field_date()}
-		<input type="date" required={Boolean(shoot?.scheduledDate)} bind:value={scheduledDate} class="input input-bordered mt-1 w-full" />
+	<label class="field">
+		<span>{m.field_date()}</span>
+		<input type="date" required={Boolean(shoot?.scheduledDate)} bind:value={scheduledDate} class="input" />
 	</label>
-	<label class="block">
-		{m.field_location()}
-		<input maxlength="500" bind:value={location} class="input input-bordered mt-1 w-full" />
+	<label class="field">
+		<span>{m.field_location()}</span>
+		<input maxlength="500" bind:value={location} class="input" />
 	</label>
-	<label class="block">
-		{m.field_language()}
-		<select bind:value={language} class="select select-bordered mt-1 w-full">
+	<label class="field">
+		<span>{m.field_language()}</span>
+		<select bind:value={language} class="select">
 			<option value="fr" lang="fr">Français</option>
 			<option value="en" lang="en">English</option>
 		</select>

@@ -58,12 +58,12 @@
 	};
 </script>
 
-<h1 class="text-3xl">{shoot.title}</h1>
-<p>
+<h1 class="display mb-2">{shoot.title}</h1>
+<p class="italic">
 	{shoot.clientEmail}{#if shoot.scheduledDate}, {formatDay(shoot.scheduledDate)}{/if}{#if shoot.location}, {shoot.location}{/if}
 </p>
-<details class="my-4">
-	<summary>{m.edit_details()}</summary>
+<details class="my-5 [&[open]>summary]:mb-5">
+	<summary class="label-caps">{m.edit_details()}</summary>
 	<ShootForm {shoot} submitLabel={m.save()} onsave={save} />
 </details>
 {#if message}<p role="status">{message}</p>{/if}
@@ -84,13 +84,14 @@
 		{/if}
 	{/if}
 	{#if gallery.photos.length > 0}
-		<p><a href={localizeHref(`/galleries/${shoot.id}`)} class="link">{m.open_gallery()}</a></p>
+		<p><a href={localizeHref(`/galleries/${shoot.id}`)} class="link-caps underline">{m.open_gallery()}</a></p>
 	{/if}
 </div>
 
-<nav class="mb-6 flex gap-4">
+<nav class="mb-8 mt-10 flex flex-wrap gap-x-8 border-b border-ink">
 	{#each Object.entries(tabs) as [name, label] (name)}
-		<a href="?tab={name}" aria-current={tab === name ? 'page' : undefined} class:font-semibold={tab === name}>{label()}</a>
+		<a href="?tab={name}" aria-current={tab === name ? 'page' : undefined}
+			class="label-caps -mb-px border-b-[3px] py-3 {tab === name ? 'border-ink' : 'border-transparent'}">{label()}</a>
 	{/each}
 </nav>
 <!-- Hidden and not removed, so uploads go on while looking at another tab -->

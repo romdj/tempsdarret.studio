@@ -21,24 +21,24 @@
 	<title>{m.client_area()} · Temps d’Arrêt</title>
 </svelte:head>
 
-<div class="mx-auto max-w-md px-4 py-24">
-	<h1 class="mb-6 text-3xl">{m.client_area()}</h1>
+<div class="flex flex-1 flex-col items-center bg-lake px-page py-[clamp(64px,8vw,120px)] text-center">
+	<h1 class="display display-xl mb-8">{m.client_area()}</h1>
 	{#if status === 'sent'}
-		<p role="status">{m.login_sent({ email })}</p>
+		<p role="status" class="max-w-md italic">{m.login_sent({ email })}</p>
 	{:else}
-		<form onsubmit={submit} class="space-y-4">
-			<p>{m.login_intro()}</p>
-			<label class="block">
-				{m.email_address()}
+		<form onsubmit={submit} class="w-full max-w-md space-y-6">
+			<p class="italic">{m.login_intro()}</p>
+			<label class="field">
+				<span>{m.email_address()}</span>
 				<input
 					type="email" autocomplete="email" required bind:value={email}
-					class="input input-bordered mt-1 w-full"
+					class="input text-center"
 				/>
 			</label>
 			{#if status === 'invalid' || status === 'failed'}
 				<p role="alert">{status === 'invalid' ? m.login_invalid() : m.error_unavailable()}</p>
 			{/if}
-			<button class="btn btn-primary" disabled={status === 'sending'}>{m.login_send()}</button>
+			<button class="btn btn-primary w-full !py-[17px]" disabled={status === 'sending'}>{m.login_send()}</button>
 		</form>
 	{/if}
 </div>

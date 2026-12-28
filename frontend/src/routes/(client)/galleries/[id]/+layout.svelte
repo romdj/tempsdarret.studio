@@ -7,8 +7,10 @@
 </script>
 
 {#if data.waitingFor}
-	<h1 class="mb-4 text-3xl">{data.waitingFor.title}</h1>
-	<p>{m.gallery_waiting()}</p>
+	<div class="flex flex-1 flex-col items-center justify-center gap-6 bg-lake px-page py-24 text-center">
+		<h1 class="display display-xl">{data.waitingFor.title}</h1>
+		<p class="max-w-[560px] italic">{m.gallery_waiting()}</p>
+	</div>
 {:else}
 	{@render children()}
 {/if}

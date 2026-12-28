@@ -102,10 +102,10 @@
 		remove(files.filter(({ filename }) => stem(filename) === stem(photo.filename)));
 </script>
 
-<div role="group" aria-label={m.tab_images()} class="mb-8 space-y-2" ondragover={(event) => event.preventDefault()} ondrop={drop}>
-	<label class="block">
-		{m.upload_label()}
-		<input type="file" multiple accept={ACCEPT} onchange={choose} class="mt-1 block" />
+<div role="group" aria-label={m.tab_images()} class="mb-8 space-y-3 border border-dashed border-ink bg-lake/40 p-6" ondragover={(event) => event.preventDefault()} ondrop={drop}>
+	<label class="field">
+		<span>{m.upload_label()}</span>
+		<input type="file" multiple accept={ACCEPT} onchange={choose} class="block w-full text-base file:mr-4 file:border file:border-solid file:border-ink file:bg-transparent file:px-4 file:py-2 file:font-label file:text-[13px] file:uppercase file:tracking-[.15em]" />
 	</label>
 	<p>{m.upload_drop()}</p>
 	<div aria-live="polite">

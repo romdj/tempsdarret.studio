@@ -19,6 +19,10 @@
 		"format": "prettier --write ."
 	},
 	"devDependencies": {
+		"@fontsource-variable/bodoni-moda": "^6.0.0",
+		"@fontsource/cabin": "^6.0.1",
+		"@fontsource/crimson-text": "^6.0.1",
+		"@fontsource/windsong": "^6.0.1",
 		"@inlang/paraglide-js": "^3.5.1",
 		"@inlang/plugin-message-format": "^4.6.4",
 		"@sveltejs/adapter-auto": "^6.1.1",

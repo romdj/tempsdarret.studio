@@ -18,19 +18,21 @@
 
 {#if data.gallery && photo}
 	{@const { shoot, viewer } = data.gallery}
-	<nav class="mb-4 flex flex-wrap gap-4">
-		<a href={localizeHref(`/galleries/${shoot.id}`)} class="link mr-auto">{shoot.title}</a>
-		{#if previous}<a href={localizeHref(`/galleries/${shoot.id}/${previous.id}`)} class="link">{m.previous()}</a>{/if}
-		{#if next}<a href={localizeHref(`/galleries/${shoot.id}/${next.id}`)} class="link">{m.next()}</a>{/if}
+	<nav class="flex flex-wrap items-center gap-x-7 bg-lake px-page py-2">
+		<a href={localizeHref(`/galleries/${shoot.id}`)} class="link-caps mr-auto">{shoot.title}</a>
+		<span class="flex gap-x-7">
+			{#if previous}<a href={localizeHref(`/galleries/${shoot.id}/${previous.id}`)} class="link-caps">{m.previous()}</a>{/if}
+			{#if next}<a href={localizeHref(`/galleries/${shoot.id}/${next.id}`)} class="link-caps">{m.next()}</a>{/if}
+		</span>
 	</nav>
 	{#key photo.id}
 		<img
 			src={photoUrl(photo.id, 'high')} width={photo.width} height={photo.height} alt={photo.filename}
-			class="mx-auto max-h-[80vh] w-auto object-contain"
+			class="mx-auto max-h-[calc(100vh-210px)] min-h-[240px] w-auto object-contain md:mt-6"
 		/>
-		<p class="mt-4 flex items-center gap-4">
+		<p class="flex flex-wrap items-center justify-center gap-3 px-page pb-12 pt-6">
 			{#if viewer !== 'guest'}<FavouriteButton shootId={shoot.id} {photo} />{/if}
-			<a href={photoUrl(photo.id, viewer === 'guest' ? 'high' : 'original')} download class="btn btn-sm">
+			<a href={photoUrl(photo.id, viewer === 'guest' ? 'high' : 'original')} download class="btn">
 				{m.download_photo()}
 			</a>
 		</p>

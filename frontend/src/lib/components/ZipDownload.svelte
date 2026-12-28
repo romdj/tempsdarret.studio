@@ -84,23 +84,25 @@
 	const problems = { gone: m.zip_gone, failed: m.zip_failed, unavailable: m.error_unavailable };
 </script>
 
-<section class="my-8 space-y-4" aria-live="polite">
-	<h2 class="text-xl">{m.zip_title()}</h2>
+<section class="mt-4 space-y-4" aria-live="polite">
+	<h2 class="label-caps">{m.zip_title()}</h2>
 	{#if isReady && archive}
 		<p>
 			<a href={archiveUrl(archive.id)} download class="btn btn-primary">
 				{m.zip_download({ size: formatSize(archive.size) })}
 			</a>
+		</p>
+		<p class="italic">
 			{#if archive.expiresAt}{m.zip_until({ date: formatDate(archive.expiresAt) })}{/if}
 		</p>
 	{:else if isWaiting}
-		<p>{m.zip_preparing()}</p>
+		<p class="mx-auto max-w-[560px] italic">{m.zip_preparing()}</p>
 	{/if}
 	{#if problem}<p role="alert">{problems[problem]()}</p>{/if}
-	<p class="flex flex-wrap gap-2">
+	<p class="flex flex-wrap justify-center gap-2.5">
 		{#each types as type (type)}
 			{#if !archive || archive.type !== type || problem === 'failed'}
-				<button class="btn btn-sm" disabled={asking || (isWaiting && !problem)} onclick={async () => ask(type)}>
+				<button class="btn" disabled={asking || (isWaiting && !problem)} onclick={async () => ask(type)}>
 					{type === 'raw' ? m.zip_ask_raw() : m.zip_ask_jpeg()}
 				</button>
 			{/if}
