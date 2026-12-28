@@ -78,6 +78,10 @@ export class InvitationRepository {
     return result !== null;
   }
 
+  async deleteByShoot(shootId: string): Promise<void> {
+    await InvitationModel.deleteMany({ shootId });
+  }
+
   private documentToInvitation(doc: InvitationDocument): Invitation {
     return {
       id: doc._id.toString(),

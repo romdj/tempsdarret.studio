@@ -5,6 +5,8 @@ import { InvitationRepository } from '../../src/persistence/invitation.repositor
 import { MagicLinkRepository } from '../../src/persistence/magic-link.repository';
 import { EventPublisher } from '../../src/shared/messaging/event-publisher';
 
+vi.mock('../../src/persistence/shoots', () => ({ isDeleted: async () => false }));
+
 const enrichedUserEvent: UserCreatedEvent = {
   eventType: 'user.created',
   userId: 'user_client_1',

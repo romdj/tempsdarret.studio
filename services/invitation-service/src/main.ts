@@ -7,6 +7,7 @@ import {
   userCreatedEventSchema,
   userVerifiedEventSchema,
   shootCreatedEventSchema,
+  shootDeletedEventSchema,
   shootDeliveredEventSchema
 } from './services/invitation.service';
 import { InvitationRepository } from './persistence/invitation.repository';
@@ -47,6 +48,9 @@ export async function startService(): Promise<{ stop: () => Promise<void> }> {
     },
     'shoot.delivered': async (event) => {
       await invitationService.handleShootDeliveredEvent(shootDeliveredEventSchema.parse(event));
+    },
+    'shoot.deleted': async (event) => {
+      await invitationService.handleShootDeletedEvent(shootDeletedEventSchema.parse(event));
     }
   };
   const consumer = new KafkaConsumer(kafka, appConfig.serviceName, handlers);

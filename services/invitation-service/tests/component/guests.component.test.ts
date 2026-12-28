@@ -90,6 +90,29 @@ describe('Guests of a client', () => {
     expect(data.map((guest: { email: string }) => guest.email)).toEqual([AUNT]);
   });
 
+  it('forgets every invitation and link of a deleted shoot, but not the client\'s other shoot', async () => {
+    await inviteClient(EMMA, 'shoot-2');
+    const otherLink = published.at(-1)?.['magicLinkUrl'];
+    await inviteAunt();
+    const guestLink = published.at(-1)?.['magicLinkUrl'];
+    published.length = 0;
+
+    await invitations.handleShootDeletedEvent({ eventType: 'shoot.deleted', shootId: 'shoot-1' });
+
+    const open = async (link: unknown): Promise<LightMyRequestResponse> =>
+      app.inject({ url: `/magic-link/${String(link).split('/').pop()}` });
+    expect((await open(guestLink)).statusCode).toBe(401);
+    expect((await open(otherLink)).json().data.shootIds).toEqual(['shoot-2']);
+    // Emma is still signed in on a device that knew both shoots
+    expect((await call('GET', '?shootId=shoot-1')).json().data).toEqual([]);
+    expect((await inviteAunt()).statusCode).toBe(404);
+    // The account event was still on its way when the shoot was deleted
+    published.length = 0;
+    await inviteClient(EMMA, 'shoot-1');
+    expect(published).toEqual([]);
+    expect(await new InvitationRepository().findShootIds(EMMA, 'client')).toEqual(['shoot-2']);
+  });
+
   it('removes a guest and their unused link', async () => {
     const { id } = (await inviteAunt()).json().data;
     const link = published.at(-1)?.['magicLinkUrl'];

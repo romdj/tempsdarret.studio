@@ -4,7 +4,7 @@ import {
   InvitationQuery,
   Invitation
 } from '../shared/contracts/invites.dto';
-import { findShoot, rememberShoot } from '../persistence/shoots';
+import { findShoot, forgetShoot, isDeleted, rememberShoot } from '../persistence/shoots';
 import { InvitationRepository } from '../persistence/invitation.repository';
 import { MagicLinkRepository } from '../persistence/magic-link.repository';
 import { EventPublisher } from '../shared/messaging/event-publisher';
@@ -61,6 +61,11 @@ export const shootCreatedEventSchema = z.object({
   language: z.string().optional()
 });
 
+export const shootDeletedEventSchema = z.object({
+  eventType: z.literal('shoot.deleted'),
+  shootId: z.string().min(1)
+});
+
 export const shootDeliveredEventSchema = shootCreatedEventSchema.extend({
   eventType: z.literal('shoot.delivered'),
   clientEmail: z.string(),
@@ -79,7 +84,7 @@ export class InvitationService {
 
   constructor(
     private readonly invitationRepository: InvitationRepository,
-    magicLinkRepository: MagicLinkRepository,
+    private readonly magicLinkRepository: MagicLinkRepository,
     private readonly eventPublisher: EventPublisher
   ) {
     this.minter = new MagicLinkMinter(magicLinkRepository);
@@ -93,12 +98,19 @@ export class InvitationService {
 
   // Existing client: same outcome — a fresh magic link and invitation.created —
   // so the notification flow is identical regardless of prior account state.
-  async handleUserVerifiedEvent(event: UserVerifiedEvent): Promise<Invitation> {
+  async handleUserVerifiedEvent(event: UserVerifiedEvent): Promise<Invitation | null> {
     return this.invite(event.email, event.shootId, event);
   }
 
   async handleShootCreatedEvent(event: z.infer<typeof shootCreatedEventSchema>): Promise<void> {
     await rememberShoot(event);
+  }
+
+  // Links and invitations go. The client keeps access to their other shoots.
+  async handleShootDeletedEvent({ shootId }: z.infer<typeof shootDeletedEventSchema>): Promise<void> {
+    await forgetShoot(shootId);
+    await this.magicLinkRepository.deleteByShoot(shootId);
+    await this.invitationRepository.deleteByShoot(shootId);
   }
 
   // The photos are online: send a fresh link, the first one has likely expired.
@@ -139,7 +151,10 @@ export class InvitationService {
     clientEmail: string,
     shootId: string,
     context: InvitationContext
-  ): Promise<Invitation> {
+  ): Promise<Invitation | null> {
+    if (await isDeleted(shootId)) {
+      return null;
+    }
     const invitation = await this.invitationRepository.create({
       shootId,
       clientEmail,

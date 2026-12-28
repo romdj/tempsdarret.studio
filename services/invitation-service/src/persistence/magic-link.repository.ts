@@ -54,6 +54,10 @@ export class MagicLinkRepository {
     );
   }
 
+  async deleteByShoot(shootId: string): Promise<void> {
+    await MagicLinkModel.deleteMany({ shootId });
+  }
+
   private documentToMagicLink(doc: MagicLinkDocument): MagicLink {
     return {
       id: doc._id.toString(),
