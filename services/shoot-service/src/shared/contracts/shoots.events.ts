@@ -52,6 +52,11 @@ export interface ShootDeliveredData {
   deliveredAt: string;
 }
 
+export interface ShootDeletedData {
+  shootId: string;
+  deletedAt: string;
+}
+
 // Complete event payload types matching AsyncAPI definitions
 export interface ShootCreatedPayload extends BaseEvent {
   eventType: 'shoot.created';
@@ -73,12 +78,18 @@ export interface ShootDeliveredPayload extends BaseEvent {
   data: ShootDeliveredData;
 }
 
+export interface ShootDeletedPayload extends BaseEvent {
+  eventType: 'shoot.deleted';
+  data: ShootDeletedData;
+}
+
 // Union type for all shoot events
 export type ShootEvent = 
   | ShootCreatedPayload 
   | ShootUpdatedPayload 
   | ShootCompletedPayload 
-  | ShootDeliveredPayload;
+  | ShootDeliveredPayload
+  | ShootDeletedPayload;
 
 // Event type constants for type safety
 export const SHOOT_EVENT_TYPES = {
@@ -86,6 +97,7 @@ export const SHOOT_EVENT_TYPES = {
   UPDATED: 'shoot.updated',
   COMPLETED: 'shoot.completed',
   DELIVERED: 'shoot.delivered',
+  DELETED: 'shoot.deleted',
 } as const;
 
 export type ShootEventType = typeof SHOOT_EVENT_TYPES[keyof typeof SHOOT_EVENT_TYPES];

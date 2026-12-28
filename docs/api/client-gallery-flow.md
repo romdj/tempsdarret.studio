@@ -95,6 +95,23 @@ This includes web versions of RAW photos. Guests cannot get originals or ZIPs
 or choose favourites. The same person can be the client of one shoot and a guest
 of another.
 
+## Deleting a shoot (studio)
+
+`DELETE /api/v1/shoots/{shootId}` cannot be undone. The gallery closes for
+everyone within moments, even on devices already signed in. Each service learns
+of it through `shoot.deleted` and deletes its own part:
+
+| Service | What goes |
+| --- | --- |
+| shoot | the shoot, its gallery, favourites and guests |
+| file | originals, web sizes and ZIPs, in the background and until the disk accepts |
+| invitation | invitations and sign-in links, used or not |
+| notification | its emails, with their addresses; those still waiting are not sent |
+
+Each keeps the id of the deleted shoot and nothing else about it, so an event
+that arrives late cannot bring anything back. The client's account and their
+other shoots stay, and so do portfolio galleries, which are published apart.
+
 ## Language of the emails
 
 `POST /shoots` and `PATCH /shoots/:id` take `language`: `fr` (when left out) or `en`.

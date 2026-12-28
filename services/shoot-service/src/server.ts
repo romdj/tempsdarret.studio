@@ -12,6 +12,7 @@ import { GalleryHandlers, registerGalleryRoutes } from './handlers/gallery.handl
 import { GalleryService } from './services/gallery.service';
 import { PhotoRepository } from './persistence/photo.repository';
 import { ShootDeliveredPublisher } from './events/publishers/shoot-delivered.publisher';
+import { ShootDeletedPublisher } from './events/publishers/shoot-deleted.publisher';
 
 /**
  * A publisher that swallows events. Used when the server is built without a
@@ -56,7 +57,8 @@ export async function createServer(
     new ShootRepository(),
     new ShootCreatedPublisher(eventPublisher),
     new ShootDeliveredPublisher(eventPublisher),
-    photoRepository
+    photoRepository,
+    new ShootDeletedPublisher(eventPublisher)
   );
 
   registerShootRoutes(fastify, new ShootHandlers(shootService));

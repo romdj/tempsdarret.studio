@@ -1,6 +1,7 @@
 import mongoose, { Schema } from 'mongoose';
 import { z } from 'zod';
 import type { EventHandler } from '@tempsdarret/shared/messaging';
+import { ShootModel } from '../shared/contracts/shoots.mongoose';
 
 /**
  * Who may view a shoot as a guest, learned from the invitation-service. Looked
@@ -21,6 +22,10 @@ const GuestModel =
 export const isGuest = async (shootId: string, email: string): Promise<boolean> =>
   await GuestModel.exists({ shootId, email }) !== null;
 
+export const removeGuestsOf = async (shootId: string): Promise<void> => {
+  await GuestModel.deleteMany({ shootId });
+};
+
 const guestOf = (event: Record<string, unknown>): Guest => {
   const { shootId, guestEmail } = z.object({ shootId: z.string(), guestEmail: z.string() }).parse(event);
   return { shootId, email: guestEmail };
@@ -29,7 +34,10 @@ const guestOf = (event: Record<string, unknown>): Guest => {
 export const guestEventHandlers = {
   'guest.invited': async (event) => {
     const guest = guestOf(event);
-    await GuestModel.updateOne(guest, guest, { upsert: true });
+    // The shoot may have been deleted while this event was on its way
+    if (await ShootModel.exists({ id: guest.shootId })) {
+      await GuestModel.updateOne(guest, guest, { upsert: true });
+    }
   },
   'guest.removed': async (event) => {
     await GuestModel.deleteOne(guestOf(event));

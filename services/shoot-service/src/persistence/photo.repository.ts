@@ -1,14 +1,25 @@
 import { GalleryPhoto, PhotoModel, StoredPhoto } from '../shared/contracts/photos.mongoose';
+import { ShootModel } from '../shared/contracts/shoots.mongoose';
 
 export class PhotoRepository {
-  /** Adds a photo, or refreshes it without losing the client's favourite. */
+  /**
+   * Adds a photo, or refreshes it without losing the client's favourite. Does
+   * nothing when the shoot was deleted while the photo was being processed.
+   */
   async save(photo: Omit<GalleryPhoto, 'isFavourite'>, isRaw: boolean): Promise<void> {
+    if (!await ShootModel.exists({ id: photo.shootId })) {
+      return;
+    }
     const stem = photo.filename.replace(/\.[^.]+$/, '').toLowerCase();
     await PhotoModel.updateOne({ id: photo.id }, { $set: { ...photo, stem, isRaw } }, { upsert: true });
   }
 
   async remove(photoId: string): Promise<void> {
     await PhotoModel.deleteOne({ id: photoId });
+  }
+
+  async removeByShoot(shootId: string): Promise<void> {
+    await PhotoModel.deleteMany({ shootId });
   }
 
   async findByShoot(shootId: string): Promise<GalleryPhoto[]> {

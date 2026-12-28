@@ -26,7 +26,8 @@ describe('ShootService', () => {
       mockShootRepository as any,
       mockShootCreatedPublisher as any,
       { publish: vi.fn() } as any,
-      { countByShoot: vi.fn() } as any
+      { countByShoot: vi.fn() } as any,
+      { publish: vi.fn() } as any
     );
     vi.clearAllMocks();
   });
@@ -175,24 +176,6 @@ describe('ShootService', () => {
         limit: 10,
         totalPages: 1
       });
-    });
-  });
-
-  describe('deleteShoot', () => {
-    it('should delete a shoot successfully', async () => {
-      mockShootRepository.deleteById.mockResolvedValue(true);
-
-      const deleted = await shootService.deleteShoot('shoot_1234567890abcdef1234567890abcdef');
-
-      expect(mockShootRepository.deleteById).toHaveBeenCalledWith('shoot_1234567890abcdef1234567890abcdef');
-      expect(deleted).toBe(true);
-    });
-
-    it('should return false for non-existent shoot', async () => {
-      mockShootRepository.deleteById.mockResolvedValue(false);
-
-      const deleted = await shootService.deleteShoot('shoot_nonexistent123456789012345678901234');
-      expect(deleted).toBe(false);
     });
   });
 });

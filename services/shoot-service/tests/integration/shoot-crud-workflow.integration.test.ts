@@ -2,6 +2,7 @@ import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { ShootService } from '../../src/services/shoot.service';
 import { ShootRepository } from '../../src/persistence/shoot.repository';
 import { ShootCreatedPublisher } from '../../src/events/publishers/shoot-created.publisher';
+import { ShootDeletedPublisher } from '../../src/events/publishers/shoot-deleted.publisher';
 import { ShootDeliveredPublisher } from '../../src/events/publishers/shoot-delivered.publisher';
 import { PhotoRepository } from '../../src/persistence/photo.repository';
 import { CreateShootRequest } from '@tempsdarret/shared/schemas/shoot.schema';
@@ -22,7 +23,8 @@ describe('Shoot Service Integration Tests', () => {
       new ShootRepository(),
       new ShootCreatedPublisher(mockEventPublisher),
       new ShootDeliveredPublisher(mockEventPublisher),
-      new PhotoRepository()
+      new PhotoRepository(),
+      new ShootDeletedPublisher(mockEventPublisher)
     );
   });
 

@@ -2,6 +2,8 @@ import { ShootRepository } from '../persistence/shoot.repository';
 import { PhotoRepository } from '../persistence/photo.repository';
 import { ShootCreatedPublisher } from '../events/publishers/shoot-created.publisher';
 import { ShootDeliveredPublisher } from '../events/publishers/shoot-delivered.publisher';
+import { ShootDeletedPublisher } from '../events/publishers/shoot-deleted.publisher';
+import { removeGuestsOf } from '../persistence/guests';
 import {
   CreateShootRequestSchema,
   UpdateShootRequestSchema,
@@ -17,7 +19,8 @@ export class ShootService {
     private readonly shootRepository: ShootRepository,
     private readonly shootCreatedPublisher: ShootCreatedPublisher,
     private readonly shootDeliveredPublisher: ShootDeliveredPublisher,
-    private readonly photoRepository: PhotoRepository
+    private readonly photoRepository: PhotoRepository,
+    private readonly shootDeletedPublisher: ShootDeletedPublisher
   ) {}
 
   async createShoot(shootData: CreateShootRequest): Promise<Shoot> {
@@ -82,7 +85,15 @@ export class ShootService {
     };
   }
 
+  /** Deletes a shoot. The other services delete their part when they learn of it. */
   async deleteShoot(shootId: string): Promise<boolean> {
+    if (!await this.shootRepository.findById(shootId)) {
+      return false;
+    }
+    // The shoot itself goes last, so after a failure it is listed and can be deleted again
+    await this.shootDeletedPublisher.publish(shootId);
+    await this.photoRepository.removeByShoot(shootId);
+    await removeGuestsOf(shootId);
     return await this.shootRepository.deleteById(shootId);
   }
 }

@@ -1,4 +1,5 @@
 import { describe, it, expect, beforeAll, afterAll, beforeEach } from 'vitest';
+import mongoose from 'mongoose';
 import type { FastifyInstance, LightMyRequestResponse } from 'fastify';
 import { authHeaders } from '@tempsdarret/shared/auth/testing';
 import { createServer } from '../../src/server';
@@ -9,13 +10,17 @@ import { PhotoRepository } from '../../src/persistence/photo.repository';
 describe('Client gallery', () => {
   let app: FastifyInstance;
   let shootId: string;
+  let publishError: Error | undefined;
   const published: { eventType: string; data?: Record<string, unknown> }[] = [];
   const gallery = new GalleryService(new PhotoRepository());
 
   beforeAll(async () => {
     app = await createServer({
       mongoUrl: 'memory',
-      eventPublisher: { publish: async (_topic, event) => { published.push(event); } }
+      eventPublisher: { publish: async (_topic, event) => {
+        if (publishError) { throw publishError; }
+        published.push(event);
+      } }
     });
   });
   afterAll(async () => { await app?.close(); });
@@ -63,6 +68,35 @@ describe('Client gallery', () => {
   it('lets the photographer preview it before delivery', async () => {
     const res = await asStudio('GET', `/shoots/${shootId}/gallery`);
     expect(res.json().data.photos).toHaveLength(2);
+  });
+
+  it('leaves nothing behind when the shoot is deleted', async () => {
+    await deliver();
+    const guest = { shootId, guestEmail: 'aunt@example.com' };
+    await guestEventHandlers['guest.invited'](guest);
+    published.length = 0;
+    const remove = async (): Promise<LightMyRequestResponse> =>
+      app.inject({ method: 'DELETE', url: `/shoots/${shootId}`, headers: await authHeaders() });
+
+    expect((await remove()).statusCode).toBe(200);
+
+    expect(published).toMatchObject([{ eventType: 'shoot.deleted', data: { shootId } }]);
+    expect((await asClient('GET', '/gallery')).statusCode).toBe(404);
+    // Events that were still on their way when the shoot was deleted
+    await processed('f-11', 'DSC_11.jpg');
+    await guestEventHandlers['guest.invited'](guest);
+    expect(await mongoose.model('Guest').countDocuments({ shootId })).toBe(0);
+    expect(await new PhotoRepository().findByShoot(shootId)).toEqual([]);
+    expect((await remove()).statusCode).toBe(404);
+    expect(published).toHaveLength(1);
+  });
+
+  it('keeps the shoot when its deletion could not be announced', async () => {
+    publishError = new Error('database down');
+    const url = `/shoots/${shootId}`;
+    expect((await app.inject({ method: 'DELETE', url, headers: await authHeaders() })).statusCode).toBe(500);
+    publishError = undefined;
+    expect((await asStudio('GET', `${url}/gallery`)).json().data.photos).toHaveLength(2);
   });
 
   it('leaves out files without web versions, and deleted photos', async () => {
