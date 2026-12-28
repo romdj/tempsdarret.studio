@@ -17,6 +17,7 @@ import { FileService } from './services/FileService.js';
 import { StorageService } from './services/StorageService.js';
 import { ProcessingService } from './services/ProcessingService.js';
 import { ArchiveService } from './services/ArchiveService.js';
+import { ShootCleanup } from './services/ShootCleanup.js';
 import { EventEmitter } from './services/EventEmitter.js';
 import { 
   fileSchema, 
@@ -152,8 +153,9 @@ export async function buildApp(eventPublisher: EventPublisher = noopPublisher): 
   await setupRoutes(app, handlers);
   const stopProcessing = await services.fileService.startProcessing(config.processing.concurrency);
   const stopArchives = await services.archiveService.startProcessing();
+  const stopCleanup = new ShootCleanup(models.fileModel, services.storageService, services.archiveService).start();
   app.addHook('preClose', async () => {
-    await Promise.all([stopArchives(), stopProcessing()]);
+    await Promise.all([stopArchives(), stopProcessing(), stopCleanup()]);
     await services.processingService.close();
   });
   return { app, services };

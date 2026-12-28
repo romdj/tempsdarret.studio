@@ -143,16 +143,8 @@ export class ArchiveService {
       return false;
     }
 
-    // Delete archive file
-    const archivePath = this.getArchivePath(archiveId);
-    try {
-      await fs.unlink(archivePath);
-    } catch (error) {
-      // eslint-disable-next-line no-console
-      console.warn(`Failed to delete archive file ${archivePath}:`, error);
-    }
-
-    // Delete database record
+    // The record goes last, so a ZIP the disk refuses to delete is tried again
+    await fs.rm(this.getArchivePath(archiveId), { force: true });
     await this.archiveModel.deleteOne({ _id: archiveId });
     return true;
   }
@@ -259,7 +251,12 @@ export class ArchiveService {
     const ready = await this.archiveModel.findByIdAndUpdate(
       archiveId, { status: 'completed', size, expiresAt }, { new: true }
     );
-    if (!ready?.requestedBy.length) {return;}
+    if (!ready) {
+      // Its shoot was deleted while the ZIP was being written
+      await fs.rm(destination, { force: true });
+      return;
+    }
+    if (!ready.requestedBy.length) {return;}
     await this.eventEmitter.emitArchiveReady({
       archiveId, shootId: ready.shootId, requestedBy: ready.requestedBy,
       shootTitle: await shootTitle(ready.shootId), language: await shootLanguage(ready.shootId),

@@ -93,9 +93,15 @@ export class FileHandlers {
           if (!started && !await shootExists(shootId)) {return shootNotFound(reply);}
           started = true;
           try {
-            data.push(await this.fileService.uploadFile({
+            const file = await this.fileService.uploadFile({
               fileData: part.file, originalName: part.filename, mimeType: part.mimetype, shootId, tags
-            }));
+            });
+            if (!await shootExists(shootId)) {
+              // Deleted during the upload, maybe after its other files were removed
+              await this.fileService.deleteFile(file.id);
+              return shootNotFound(reply);
+            }
+            data.push(file);
           } catch (error) {
             part.file.resume();
             failed.push({
