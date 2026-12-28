@@ -12,6 +12,7 @@ import { EventPublisher } from './shared/messaging/event-publisher';
 import { registerInvitationRoutes } from './handlers/invitation.routes';
 import { GuestHandlers, registerGuestRoutes } from './handlers/guest.handlers';
 import { GuestService } from './services/guest.service';
+import { registerSessionRoutes } from './handlers/session.handlers';
 import { registerMagicLinkRoutes } from './handlers/magic-link.routes';
 
 /**
@@ -77,6 +78,7 @@ export async function createServer(
   registerGuestRoutes(app, new GuestHandlers(
     new GuestService(invitationRepository, magicLinkRepository, eventPublisher)
   ));
+  registerSessionRoutes(app, eventPublisher);
   registerMagicLinkRoutes(app, new MagicLinkHandlers(magicLinkService));
 
   if (memoryServer) {

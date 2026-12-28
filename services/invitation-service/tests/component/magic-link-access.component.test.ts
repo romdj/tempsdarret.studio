@@ -64,6 +64,51 @@ describe('Magic link access', () => {
   const requestLink = async (email: string): Promise<LightMyRequestResponse> =>
     app.inject({ method: 'POST', url: '/magic-link', payload: { email } });
 
+  describe('devices', () => {
+    const signInOn = async (device: string, email = EMMA): Promise<string> => {
+      const token = await invite(email);
+      const res = await app.inject({ url: `/magic-link/${token}`, headers: { 'user-agent': device } });
+      return res.json().data.accessToken;
+    };
+    const as = async (
+      token: string, method: 'GET' | 'DELETE' = 'GET', path = ''
+    ): Promise<LightMyRequestResponse> =>
+      app.inject({ method, url: `/sessions${path}`, headers: { authorization: `Bearer ${token}` } });
+
+    it('lets a client sign out a lost phone from their laptop', async () => {
+      const phone = await signInOn('iPhone');
+      const laptop = await signInOn('Mac');
+
+      const { data } = (await as(laptop)).json();
+      expect(data).toMatchObject([
+        { device: 'Mac', email: EMMA, isCurrent: true }, { device: 'iPhone', isCurrent: false }
+      ]);
+      published.length = 0;
+      expect((await as(laptop, 'DELETE', `/${data[1].id}`)).statusCode).toBe(204);
+
+      expect(published).toMatchObject([
+        { eventType: 'session.ended', sessionId: data[1].id, expiresAt: data[1].expiresAt }
+      ]);
+      expect((await as(phone)).statusCode).toBe(401);
+      expect((await as(laptop)).json().data).toHaveLength(1);
+    });
+
+    it('lets the photographer sign out any device, and a client only their own', async () => {
+      const emma = await signInOn('iPhone');
+      const noah = await signInOn('Android', 'noah@example.com');
+      const [phone] = (await as(emma)).json().data;
+
+      expect((await as(noah, 'GET', `?email=${EMMA}`)).json().data).toMatchObject([{ device: 'Android' }]);
+      expect((await as(noah, 'DELETE', `/${phone.id}`)).statusCode).toBe(404);
+
+      const { authorization } = await authHeaders();
+      const studio = authorization.replace('Bearer ', '');
+      expect((await as(studio, 'GET', `?email=${EMMA}`)).json().data).toMatchObject([{ id: phone.id }]);
+      expect((await as(studio, 'DELETE', `/${phone.id}`)).statusCode).toBe(204);
+      expect((await as(emma)).statusCode).toBe(401);
+    });
+  });
+
   it('signs the client in for 90 days, with all of their shoots', async () => {
     await invite(EMMA, 'shoot-1');
     const token = await invite(EMMA, 'shoot-2');

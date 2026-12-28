@@ -23,6 +23,20 @@ days with all their shoots. A refused link answers `401` with a `code`:
 Send the session as `Authorization: Bearer <accessToken>` or as an `auth_token`
 cookie. Images need the cookie, since an `<img>` cannot send a header.
 
+### Signed-in devices
+
+| Call | Who | Answer |
+|---|---|---|
+| `GET /sessions` | client, photographer | their own devices: `id`, `device`, `signedInAt`, `expiresAt`, `isCurrent` |
+| `GET /sessions?email=…` | photographer | the devices of that person; a client always gets their own |
+| `DELETE /sessions/:id` | client for their own, photographer for any | `204`; that device is signed out |
+
+Signing out the current device is the same call, with the entry marked
+`isCurrent`. The other services learn of it through `session.ended`, normally
+within a second. While Kafka is down, they keep accepting the device until it is
+back. `device` is the browser's user agent, so a website that opens the link from
+its server must pass on the visitor's `User-Agent`.
+
 ## The gallery
 
 | Call | Who |

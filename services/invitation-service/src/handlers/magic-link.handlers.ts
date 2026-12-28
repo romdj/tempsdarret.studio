@@ -25,7 +25,10 @@ export class MagicLinkHandlers {
         shootId
       });
 
-      const authResponse = await this.magicLinkService.validateMagicLink(validationRequest);
+      const authResponse = await this.magicLinkService.validateMagicLink(
+        validationRequest,
+        request.headers['user-agent']
+      );
 
       await reply.status(200).send({
         success: true,

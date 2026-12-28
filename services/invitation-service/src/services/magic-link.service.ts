@@ -6,6 +6,7 @@ import {
   MagicLinkValidationRequest
 } from '../shared/contracts/invites.dto';
 import { appConfig } from '../config/app.config';
+import { saveSession } from '../persistence/sessions';
 import { findShoot } from '../persistence/shoots';
 import { InvitationRepository } from '../persistence/invitation.repository';
 import { MagicLinkRepository } from '../persistence/magic-link.repository';
@@ -69,8 +70,8 @@ export class MagicLinkService {
     });
   }
 
-  /** Exchanges a link for a session. A link works once. */
-  async validateMagicLink(request: MagicLinkValidationRequest): Promise<AuthResponse> {
+  /** Exchanges a link for a session on this device. A link works once. */
+  async validateMagicLink(request: MagicLinkValidationRequest, device = ''): Promise<AuthResponse> {
     const hashedToken = hashMagicToken(request.token);
     const magicLink = await this.magicLinkRepository.consume(hashedToken, request.shootId);
     if (!magicLink) {
@@ -98,7 +99,18 @@ export class MagicLinkService {
       : [[], []];
     // Guest access is not in the session: it can be withdrawn at any moment, so
     // the services that show photos look it up on each request
-    const session = await issueSession({ email: clientEmail, role, shootIds }, appConfig.sessionTtl);
+    const { sessionId, ...session } = await issueSession(
+      { email: clientEmail, role, shootIds },
+      appConfig.sessionTtl
+    );
+    const signedInAt = new Date();
+    await saveSession({
+      id: sessionId,
+      email: clientEmail,
+      device: device.slice(0, 300),
+      signedInAt,
+      expiresAt: new Date(signedInAt.getTime() + session.expiresIn * 1000)
+    });
 
     return { success: true, clientEmail, role, shootId, shootIds, guestShootIds, ...session };
   }

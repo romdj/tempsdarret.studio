@@ -45,6 +45,7 @@ check() {
 check /api/v1/users/42 3002/users/42
 check /api/v1/invitations/42/send 3003/invitations/42/send
 check /api/v1/magic-links/abc 3003/magic-link/abc
+check /api/v1/sessions/abc 3003/sessions/abc
 check /api/v1/portfolios/slug/mariages 3004/portfolios/slug/mariages
 check /api/v1/galleries/42/images 3004/galleries/42/images
 check "/api/v1/shoots?page=2" "3005/shoots?page=2"

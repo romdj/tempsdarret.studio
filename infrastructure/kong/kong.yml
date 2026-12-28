@@ -41,6 +41,17 @@ services:
         strip_path: true
         preserve_host: false
 
+  - name: sessions
+    url: http://invitation-service:3003/sessions
+    tags: [microservice, invitation-service]
+    routes:
+      - name: sessions
+        paths:
+          - /api/v1/sessions
+        methods: [GET, DELETE]
+        strip_path: true
+        preserve_host: false
+
   - name: portfolios
     url: http://portfolio-service:3004/portfolios
     tags: [microservice, portfolio-service]
