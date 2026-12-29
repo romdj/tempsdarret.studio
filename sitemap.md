@@ -49,7 +49,8 @@ For clients and their guests. Access is by magic link, without a password.
 | My galleries | `/galleries` | `#fe-galleries` | Skipped when there is only one |
 | A gallery | `/galleries/[id]` | `#fe-gallery` | Downloads, raw files included |
 | A photo | `/galleries/[id]/[photo]` | `#fe-photo` | |
-| Invite someone | `/galleries/[id]/guests` | `#fe-guests` | After v1 |
+| Invite someone | `/galleries/[id]/guests` | `#fe-guests` | For the client of the gallery |
+| My devices | `/devices` | `#fe-devices` | Where they are signed in, and signing one out |
 
 ## Studio
 
@@ -61,8 +62,8 @@ For the photographer.
 | Shoots | `/shoots` | `#fe-shoots` | |
 | New shoot | `/shoots/new` | `#fe-shoot-new` | |
 | A shoot | `/shoots/[id]` | `#fe-shoot` | Three tabs: images, client access, activity |
-| Clients | `/clients` | `#fe-clients` | After v1 |
-| Public portfolio | `/portfolio-editor` | `#fe-portfolio-editor` | After v1. Choose what the site shows |
+| Clients | `/clients` | `#fe-clients` | Found by address or by shoot |
+| Public portfolio | `/portfolio-editor` | `#fe-portfolio-editor` | Choose the images of a project and publish it |
 | Messages | `/messages` | `#fe-messages` | Technical tool, to take out of the menu |
 
 ## Other photographers

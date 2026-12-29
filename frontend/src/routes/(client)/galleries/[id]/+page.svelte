@@ -30,6 +30,9 @@
 		{#if data.archiveTypes.length > 0}
 			<ZipDownload shootId={shoot.id} types={data.archiveTypes} />
 		{/if}
+		{#if viewer === 'client'}
+			<p><a href={localizeHref(`/galleries/${shoot.id}/guests`)} class="link-caps underline">{m.share_gallery()}</a></p>
+		{/if}
 	</section>
 
 	<section aria-label={m.tab_images()} class="px-[clamp(6px,3vw,48px)] pb-20 pt-[18px]">

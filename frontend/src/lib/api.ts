@@ -42,6 +42,22 @@ export interface Archive {
 	expiresAt?: string;
 }
 
+/** Someone a client shares their gallery with. */
+export interface Guest {
+	id: string;
+	email: string;
+	invitedAt: string;
+}
+
+export interface Device {
+	id: string;
+	/** The browser's user agent. */
+	device: string;
+	signedInAt: string;
+	/** The one this page is open on. */
+	isCurrent: boolean;
+}
+
 export class ApiError extends Error {
 	constructor(readonly status: number, readonly code?: string) {
 		super(`The API answered ${status}`);
@@ -133,3 +149,22 @@ export const archiveUrl = (id: string): string => `/api/v1/files/archives/${enco
 
 export const photoUrl = (id: string, size: 'original' | 'high' | 'medium' | 'thumb'): string =>
 	`/api/v1/files/${encodeURIComponent(id)}/download?resolution=${size}`;
+
+export const listGuests = async (shootId: string, send: Fetch): Promise<Guest[]> =>
+	data(request(`/invitations/guests?${new URLSearchParams({ shootId })}`, { fetch: send }));
+
+/** Invites someone, or sends a new link to someone already invited. */
+export const inviteGuest = async (shootId: string, email: string): Promise<Guest> =>
+	data(request('/invitations/guests', { method: 'POST', body: { shootId, email } }));
+
+export const removeGuest = async (id: string): Promise<void> => {
+	await request(`/invitations/guests/${encodeURIComponent(id)}`, { method: 'DELETE' });
+};
+
+/** One's own devices. The photographer can name someone else. */
+export const listDevices = async (email?: string, send?: Fetch): Promise<Device[]> =>
+	data(request(`/sessions${email ? `?${new URLSearchParams({ email })}` : ''}`, send ? { fetch: send } : {}));
+
+export const signOutDevice = async (id: string): Promise<void> => {
+	await request(`/sessions/${encodeURIComponent(id)}`, { method: 'DELETE' });
+};

@@ -8,6 +8,8 @@
 	const links = [
 		{ href: '/dashboard', label: m.dashboard() },
 		{ href: '/shoots', label: m.shoots() },
+		{ href: '/clients', label: m.clients() },
+		{ href: '/portfolio-editor', label: m.portfolio() },
 		{ href: '/', label: m.public_site() }
 	];
 </script>

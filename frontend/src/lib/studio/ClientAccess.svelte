@@ -1,10 +1,10 @@
 <script lang="ts">
 	import { invalidateAll } from '$app/navigation';
-	import { ApiError, type Shoot } from '$lib/api';
+	import { ApiError, listDevices, removeGuest, signOutDevice, type Device, type Shoot } from '$lib/api';
+	import { describeDevice } from '$lib/device';
 	import { formatDate } from '$lib/format';
 	import { m } from '$lib/paraglide/messages';
-	import { listDevices, removeGuest, sendNewLink, signOutDevice, type Device, type Invitation } from './api';
-	import { describeDevice } from './device';
+	import { sendNewLink, type Invitation } from './api';
 
 	let { shoot, people }: { shoot: Shoot; people: Invitation[] } = $props();
 
