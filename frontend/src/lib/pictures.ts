@@ -15,6 +15,8 @@ const PHOTOS = {
 	'fenetre': [1800, 2700, m.alt_window],
 	'fond-gris': [1800, 2700, m.alt_grey],
 	'a-trois': [1800, 1200, m.alt_family],
+	// The same photo with its background carried on above, for upright frames
+	'a-trois-portrait': [1500, 1918, m.alt_family],
 	'fleurs': [1800, 2061, m.alt_flowers],
 	'cuisine': [1800, 1200, m.alt_kitchen],
 	'salle-attente': [1800, 1200, m.alt_waiting_room],

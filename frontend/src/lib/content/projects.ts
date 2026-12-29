@@ -19,8 +19,9 @@ interface Project {
 	slug: string;
 	title: () => string;
 	description?: () => string;
-	/** The first one is the cover. */
+	/** The first one is the cover, unless `cover` says otherwise. */
 	photos: PhotoName[];
+	cover?: PhotoName;
 }
 
 /** The projects kept with the website. Stories published from the studio come before them. */
@@ -34,7 +35,7 @@ export const PROJECTS: Project[] = [
 	{ category: 'portraits', slug: 'jeu-de-boules', title: m.project_boules, photos: ['boules'] },
 	{ category: 'portraits', slug: 'pres-de-la-fenetre', title: m.project_window, photos: ['fenetre'] },
 	{ category: 'portraits', slug: 'au-parc', title: m.project_park, photos: ['parc'] },
-	{ category: 'families', slug: 'a-trois', title: m.project_family, photos: ['a-trois'] },
+	{ category: 'families', slug: 'a-trois', title: m.project_family, photos: ['a-trois'], cover: 'a-trois-portrait' },
 	{ category: 'portraits', slug: 'sur-fond-gris', title: m.project_grey, photos: ['fond-gris'] },
 	{ category: 'business', slug: 'en-cuisine', title: m.project_kitchen, photos: ['cuisine'] },
 	{ category: 'business', slug: 'salle-d-attente', title: m.project_waiting_room, photos: ['salle-attente'] }

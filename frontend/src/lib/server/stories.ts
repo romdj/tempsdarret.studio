@@ -63,11 +63,11 @@ const summary = (story: Published): StorySummary => {
 	return { category, slug, title, photoCount, cover: publicPicture(cover, title) };
 };
 
-const kept = (): Story[] => PROJECTS.map(({ category, slug, title, description, photos: names }) => {
+const kept = (): Story[] => PROJECTS.map(({ category, slug, title, description, photos: names, cover }) => {
 	const photos = names.map(picture);
 	return {
 		category, slug, title: title(), description: description?.(),
-		photoCount: photos.length, cover: photos[0] as Picture, photos
+		photoCount: photos.length, cover: cover ? picture(cover) : photos[0] as Picture, photos
 	};
 });
 

@@ -9,8 +9,8 @@
 	let { data }: { data: PageData } = $props();
 
 	const story = $derived(data.story);
-	// A wide first photo opens the page from edge to edge. An upright one would lose too much.
-	const opening = $derived(story.photos.find((photo, index) => index === 0 && photo.width > photo.height));
+	// A wide first photo opens the page from edge to edge. An upright one would lose too much, and one on its own is shown whole.
+	const opening = $derived(story.photos.length > 1 ? story.photos.find((photo, index) => index === 0 && photo.width > photo.height) : undefined);
 	const photos = $derived(opening ? story.photos.slice(1) : story.photos);
 </script>
 

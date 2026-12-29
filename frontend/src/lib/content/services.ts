@@ -15,7 +15,7 @@ export interface Service {
 export const SERVICES: Service[] = [
 	{
 		slug: 'portraits', audience: 'you', isShoot: true,
-		title: m.service_portraits, text: m.service_portraits_text, photos: ['a-trois', 'parc']
+		title: m.service_portraits, text: m.service_portraits_text, photos: ['parc', 'a-trois-portrait']
 	},
 	{
 		slug: 'parties', audience: 'you', isShoot: true,

@@ -6,7 +6,7 @@
 	import { picture } from '$lib/pictures';
 
 	const sections = [
-		{ audience: 'you', title: m.for_you(), script: m.for_you_script(), photo: 'a-trois', position: '45% 50%' },
+		{ audience: 'you', title: m.for_you(), script: m.for_you_script(), photo: 'a-trois-portrait', position: '50% 100%' },
 		{ audience: 'business', title: m.for_business(), script: m.for_business_script(), photo: 'cuisine', position: '42% 50%' }
 	] as const;
 </script>
