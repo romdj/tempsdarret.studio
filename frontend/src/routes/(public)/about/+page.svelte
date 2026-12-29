@@ -28,5 +28,5 @@
 
 <Band
 	picture={picture('kaya-103')} script={m.band_script()} label={m.see_portfolio()}
-	href={localizeHref('/portfolio')} position="60% 30%"
+	href={localizeHref('/portfolio')} position="60% 30%" isInColour
 />

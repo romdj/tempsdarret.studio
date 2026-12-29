@@ -27,8 +27,7 @@ const PHOTOS = {
 	'kaya-121': [1800, 2700, m.alt_kaya_cut],
 	'kaya-123': [1800, 2700, m.alt_kaya_rim],
 	'kaya-125': [1800, 2700, m.alt_kaya_zest],
-	// Only for an arch of the same shape, which hides a streak of light in the upper right corner
-	'romain': [1230, 1500, m.alt_romain]
+	'romain': [1500, 1829, m.alt_romain]
 } as const satisfies Record<string, readonly [number, number, () => string]>;
 
 export type PhotoName = keyof typeof PHOTOS;
