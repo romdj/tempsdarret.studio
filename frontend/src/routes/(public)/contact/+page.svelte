@@ -45,6 +45,7 @@
 				<p class="label-caps mb-1">{m.based_in()}</p>
 				<p class="italic">{m.works_across()}</p>
 			</div>
+			<p><a href="tel:+41795935900" class="label-caps inline-flex min-h-11 items-center underline underline-offset-4">+41 79 593 59 00</a></p>
 			<div class="hidden pt-6 md:block">
 				<Duo first={picture('boules')} second={picture('fenetre')} script={m.contact_script()} positions={['50% 40%', '50% 65%']} isUnderText />
 			</div>
