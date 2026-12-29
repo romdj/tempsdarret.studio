@@ -1,4 +1,4 @@
-import { data, request, type Shoot } from '$lib/api';
+import { data, inviteGuest, request, type Shoot } from '$lib/api';
 
 /** What only the photographer may call. */
 
@@ -16,13 +16,6 @@ export interface Invitation {
 	clientEmail: string;
 	role: 'client' | 'guest';
 	createdAt: string;
-}
-
-export interface Device {
-	id: string;
-	/** The browser's user agent. */
-	device: string;
-	signedInAt: string;
 }
 
 export interface Email {
@@ -95,19 +88,8 @@ export const listPeople = async (shootId: string, send: Fetch): Promise<Invitati
 
 export const sendNewLink = async (shootId: string, { clientEmail, role }: Invitation): Promise<void> => {
 	await (role === 'guest'
-		? request('/invitations/guests', { method: 'POST', body: { shootId, email: clientEmail } })
+		? inviteGuest(shootId, clientEmail)
 		: request('/invitations', { method: 'POST', body: { shootId, clientEmail } }));
-};
-
-export const removeGuest = async (id: string): Promise<void> => {
-	await request(`/invitations/guests/${encodeURIComponent(id)}`, { method: 'DELETE' });
-};
-
-export const listDevices = async (email: string): Promise<Device[]> =>
-	data(request(`/sessions?${new URLSearchParams({ email })}`));
-
-export const signOutDevice = async (id: string): Promise<void> => {
-	await request(`/sessions/${encodeURIComponent(id)}`, { method: 'DELETE' });
 };
 
 export const listEmails = async (query: { shootId?: string; status?: Email['status'] }, send: Fetch): Promise<Email[]> =>

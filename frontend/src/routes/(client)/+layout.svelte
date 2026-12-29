@@ -12,7 +12,7 @@
 </script>
 
 <div class="flex min-h-screen flex-col">
-	<AccountHeader links={[home]} />
+	<AccountHeader links={[home, { href: '/devices', label: m.my_devices() }]} />
 	<main class="flex flex-1 flex-col">
 		{@render children()}
 	</main>
