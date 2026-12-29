@@ -26,6 +26,7 @@ services:
     ports:
       - "80:80"
       - "443:443"
+      - "443:443/udp"
     volumes:
       - ./infrastructure/production/Caddyfile:/etc/caddy/Caddyfile:ro
       - caddy-data:/data
@@ -146,7 +147,13 @@ services:
       TZ: ${TZ:-Europe/Zurich}
     volumes:
       - file-storage:/storage:ro
-      - ${BACKUP_DIR:?set BACKUP_DIR in .env to a folder on another disk}:/backups
+      # Never created: when the disk is not plugged in, the backup must fail
+      # instead of quietly filling this machine's own disk
+      - &backup-folder
+        type: bind
+        source: ${BACKUP_DIR:?set BACKUP_DIR in .env to a folder on another disk}
+        target: /backups
+        bind: { create_host_path: false }
       - restic-cache:/root/.cache/restic
     depends_on:
       mongodb:
@@ -162,7 +169,7 @@ services:
     environment: *backup-environment
     volumes:
       - file-storage:/storage
-      - ${BACKUP_DIR}:/backups
+      - *backup-folder
     depends_on:
       mongodb:
         condition: service_healthy

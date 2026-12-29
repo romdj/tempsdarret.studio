@@ -15,8 +15,10 @@ checks=(
   http://kong:8000/api/v1/stories
 )
 
+every=${WATCH_SECONDS:-60}
 [ -n "${WATCH_PING_URL:-}" ] || echo "WATCH_PING_URL is not set: problems only show in this log" >&2
 
+previous=""
 while true; do
   problems=""
   for url in "${checks[@]}"; do
@@ -26,9 +28,16 @@ while true; do
   [ "$free" -ge "${MINIMUM_FREE_GB:-50}" ] || problems+="Only $free GB left for photos"$'\n'
 
   [ -z "$problems" ] || printf '%s' "$problems" >&2
+  # One bad minute is a restart or an update. Two in a row is a problem.
+  if [ -n "$problems" ] && [ -z "$previous" ]; then
+    previous=$problems
+    sleep "$every"
+    continue
+  fi
+  previous=$problems
   if [ -n "${WATCH_PING_URL:-}" ]; then
     curl -fsS -m 10 --retry 2 -o /dev/null --data-raw "$problems" \
       "$WATCH_PING_URL${problems:+/fail}" || echo "Could not reach WATCH_PING_URL" >&2
   fi
-  sleep 60
+  sleep "$every"
 done
