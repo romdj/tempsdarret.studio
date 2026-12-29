@@ -358,27 +358,32 @@ services:
   # Frontend (Connects to Kong Gateway Only)
   # ============================================================================
 
-  # Not started by default: the website has no Dockerfile yet.
+  # Not started by default: `cd frontend && pnpm run dev` suits daily work better.
+  # docker compose --profile frontend up runs the website as it is online.
   frontend:
     profiles: [frontend]
     build:
-      context: ./frontend
-      dockerfile: Dockerfile
+      context: .
+      dockerfile: frontend/Dockerfile
     container_name: tempsdarret-frontend
     environment:
       # Frontend MUST use Kong Gateway, not direct service URLs
       API_BASE_URL: http://kong:8000
+      # The address in the visitor's browser; forms sent from anywhere else are refused
+      ORIGIN: ${APP_BASE_URL:-http://localhost:5173}
     ports:
-      - "5173:5173"  # Vite dev server
-      - "4173:4173"  # Vite preview
+      - "5173:3000"
     depends_on:
       kong:
         condition: service_healthy
     networks:
       - tempsdarret_microservices
-    volumes:
-      - ./frontend:/app
-      - /app/node_modules
+    healthcheck:
+      test: ["CMD", "wget", "--spider", "-q", "http://127.0.0.1:3000/en"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
 
 volumes:
   mongodb-data:

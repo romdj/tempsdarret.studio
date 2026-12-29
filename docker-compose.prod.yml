@@ -1,0 +1,200 @@
+# The platform as it runs online, on top of docker-compose.yml:
+#   docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d --build
+#
+# Differences with development: only the website is reachable (ports 80 and
+# 443), no password has a default, everything restarts by itself, and backups
+# and monitoring run. See infrastructure/production/README.md.
+
+x-always-on: &always-on
+  restart: unless-stopped
+  logging:
+    driver: json-file
+    options:
+      max-size: 10m
+      max-file: "5"
+
+x-mongo-password: &mongo-password ${MONGO_ROOT_PASSWORD:?set MONGO_ROOT_PASSWORD in .env (openssl rand -hex 24)}
+
+services:
+  # HTTPS for the website, with certificates it renews itself
+  web:
+    <<: *always-on
+    image: caddy:2-alpine
+    container_name: tempsdarret-web
+    environment:
+      SITE_ADDRESS: ${SITE_ADDRESS:?set SITE_ADDRESS in .env, for example tempsdarret.studio}
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./infrastructure/production/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+    depends_on:
+      frontend:
+        condition: service_healthy
+      kong:
+        condition: service_healthy
+    networks:
+      - tempsdarret_microservices
+
+  frontend:
+    <<: *always-on
+    profiles: !reset []
+    ports: !reset []
+    environment:
+      ORIGIN: ${APP_BASE_URL:?set APP_BASE_URL in .env, for example https://tempsdarret.studio}
+      # The web server in front is the only one that can reach this container
+      ADDRESS_HEADER: X-Forwarded-For
+
+  # Reads its routes from the file, so there is no database and no admin page
+  kong:
+    <<: *always-on
+    ports: !reset []
+    environment:
+      KONG_DATABASE: "off"
+      KONG_DECLARATIVE_CONFIG: /etc/kong/kong.yml
+      KONG_ADMIN_LISTEN: "off"
+      KONG_PROXY_LISTEN: "0.0.0.0:8000"
+      # Rate limits count visitors, not the web server that passes them on.
+      # Only containers of this network can reach Kong.
+      KONG_TRUSTED_IPS: 10.0.0.0/8,172.16.0.0/12,192.168.0.0/16
+      KONG_REAL_IP_HEADER: X-Forwarded-For
+      KONG_REAL_IP_RECURSIVE: "on"
+    volumes:
+      - ./infrastructure/kong/kong.yml:/etc/kong/kong.yml:ro
+    depends_on: !override
+      user-service: { condition: service_healthy }
+      invitation-service: { condition: service_healthy }
+      portfolio-service: { condition: service_healthy }
+      shoot-service: { condition: service_healthy }
+      file-service: { condition: service_healthy }
+      notification-service: { condition: service_healthy }
+
+  mongodb:
+    <<: *always-on
+    ports: !reset []
+    environment:
+      MONGO_INITDB_ROOT_PASSWORD: *mongo-password
+
+  # Without these volumes, an update would drop the events still on their way
+  kafka:
+    <<: *always-on
+    ports: !reset []
+    volumes:
+      - kafka-data:/var/lib/kafka/data
+  zookeeper:
+    <<: *always-on
+    ports: !reset []
+    volumes:
+      - zookeeper-data:/var/lib/zookeeper/data
+      - zookeeper-log:/var/lib/zookeeper/log
+
+  user-service:
+    <<: *always-on
+    environment:
+      MONGODB_URI: mongodb://admin:${MONGO_ROOT_PASSWORD}@mongodb:27017/user-service?authSource=admin
+    depends_on: !override
+      mongodb: { condition: service_healthy }
+      kafka: { condition: service_healthy }
+
+  invitation-service:
+    <<: *always-on
+    environment:
+      APP_BASE_URL: ${APP_BASE_URL}
+      MONGODB_URI: mongodb://admin:${MONGO_ROOT_PASSWORD}@mongodb:27017/invitation-service?authSource=admin
+
+  portfolio-service:
+    <<: *always-on
+    environment:
+      MONGODB_URI: mongodb://admin:${MONGO_ROOT_PASSWORD}@mongodb:27017/portfolio-service?authSource=admin
+
+  shoot-service:
+    <<: *always-on
+    environment:
+      MONGODB_URI: mongodb://admin:${MONGO_ROOT_PASSWORD}@mongodb:27017/shoot-service?authSource=admin
+
+  file-service:
+    <<: *always-on
+    environment:
+      MONGODB_URI: mongodb://admin:${MONGO_ROOT_PASSWORD}@mongodb:27017/file-service?authSource=admin
+
+  notification-service:
+    <<: *always-on
+    environment:
+      APP_BASE_URL: ${APP_BASE_URL}
+      MONGODB_URI: mongodb://admin:${MONGO_ROOT_PASSWORD}@mongodb:27017/notification-service?authSource=admin
+      # Without a key, emails are written to the log instead of being sent
+      RESEND_API_KEY: ${RESEND_API_KEY:?set RESEND_API_KEY in .env}
+      DEFAULT_FROM_EMAIL: ${RESEND_FROM_EMAIL:?set RESEND_FROM_EMAIL in .env}
+      PAYLOAD_SECRET: ${PAYLOAD_SECRET:?set PAYLOAD_SECRET in .env (openssl rand -hex 32)}
+
+  # A copy of the database and the photos, every night
+  backup:
+    <<: *always-on
+    build: ./infrastructure/production/ops
+    container_name: tempsdarret-backup
+    command: ["backup.sh", "nightly"]
+    environment: &backup-environment
+      MONGO_PASSWORD: *mongo-password
+      RESTIC_PASSWORD: ${BACKUP_PASSWORD:?set BACKUP_PASSWORD in .env, and keep a copy away from this machine}
+      RESTIC_REPOSITORY: ${BACKUP_REPOSITORY:-/backups}
+      AWS_ACCESS_KEY_ID: ${BACKUP_KEY_ID:-}
+      AWS_SECRET_ACCESS_KEY: ${BACKUP_KEY_SECRET:-}
+      BACKUP_KEEP_DAYS: ${BACKUP_KEEP_DAYS:-14}
+      BACKUP_HOUR: ${BACKUP_HOUR:-3}
+      BACKUP_PING_URL: ${BACKUP_PING_URL:-}
+      TZ: ${TZ:-Europe/Zurich}
+    volumes:
+      - file-storage:/storage:ro
+      - ${BACKUP_DIR:?set BACKUP_DIR in .env to a folder on another disk}:/backups
+      - restic-cache:/root/.cache/restic
+    depends_on:
+      mongodb:
+        condition: service_healthy
+    networks:
+      - tempsdarret_microservices
+
+  # Only by hand, see the README
+  restore:
+    profiles: [restore]
+    build: ./infrastructure/production/ops
+    command: ["restore.sh"]
+    environment: *backup-environment
+    volumes:
+      - file-storage:/storage
+      - ${BACKUP_DIR}:/backups
+    depends_on:
+      mongodb:
+        condition: service_healthy
+    networks:
+      - tempsdarret_microservices
+
+  # Tells an outside service every minute that all is well. When that stops,
+  # for any reason including a power cut, the outside service raises the alarm.
+  watch:
+    <<: *always-on
+    build: ./infrastructure/production/ops
+    container_name: tempsdarret-watch
+    command: ["watch.sh"]
+    environment:
+      WATCH_PING_URL: ${WATCH_PING_URL:-}
+      MINIMUM_FREE_GB: ${MINIMUM_FREE_GB:-50}
+    volumes:
+      - file-storage:/storage:ro
+    networks:
+      - tempsdarret_microservices
+
+  # Not needed online: Kong has no database here, and no service uses Redis
+  kong-database:
+    profiles: [development]
+  kong-migration:
+    profiles: [development]
+  redis:
+    profiles: [development]
+
+volumes:
+  caddy-data:
+  kafka-data:
+  zookeeper-data:
+  zookeeper-log:
+  restic-cache:

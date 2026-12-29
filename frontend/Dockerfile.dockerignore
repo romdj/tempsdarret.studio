@@ -1,0 +1,17 @@
+**/node_modules
+**/dist
+**/coverage
+**/.env
+**/.env.*
+.git
+.claude
+.github
+docs
+infrastructure
+pulumi
+services
+Visual Identity
+frontend/.svelte-kit
+frontend/build
+**/storage
+for-claude

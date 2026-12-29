@@ -1,0 +1,22 @@
+{$SITE_ADDRESS} {
+	# The browser only knows this address, so the sign-in cookie stays on it
+	handle /api/* {
+		reverse_proxy kong:8000 {
+			# Large photos and ZIPs go straight through
+			flush_interval -1
+		}
+	}
+
+	handle {
+		encode zstd gzip
+		reverse_proxy frontend:3000
+	}
+
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		X-Content-Type-Options nosniff
+		X-Frame-Options DENY
+		Referrer-Policy strict-origin-when-cross-origin
+		-Server
+	}
+}
