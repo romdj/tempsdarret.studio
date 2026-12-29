@@ -5,7 +5,7 @@
 	import { m } from '$lib/paraglide/messages';
 	import { picture } from '$lib/pictures';
 
-	const types = [m.request_wedding(), m.request_portrait(), m.request_party(), m.request_business(), m.request_other()];
+	const types = [m.request_portrait(), m.request_party(), m.request_business(), m.request_other()];
 
 	let type = $state(types[0]);
 	let date = $state('');
@@ -40,6 +40,11 @@
 		<div class="space-y-5 text-center md:text-left">
 			<h1 class="display !text-[clamp(30px,3.4vw,48px)]">{m.contact_question()}</h1>
 			<p class="italic">{m.contact_promise()}</p>
+			<p class="label-caps">{m.price()}</p>
+			<div>
+				<p class="label-caps mb-1">{m.based_in()}</p>
+				<p class="italic">{m.works_across()}</p>
+			</div>
 			<div class="hidden pt-6 md:block">
 				<Duo first={picture('boules')} second={picture('fenetre')} script={m.contact_script()} positions={['50% 40%', '50% 65%']} isUnderText />
 			</div>

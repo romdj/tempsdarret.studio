@@ -12,6 +12,7 @@
 	<section class="space-y-3 border-t border-ink pt-6">
 		<h2 class="label-caps">{m.legal_publisher()}</h2>
 		<p>{m.signature()}</p>
+		<p>{m.based_in()}</p>
 		<p><a href={localizeHref('/contact')} class="underline underline-offset-4">{m.write_to_romain()}</a></p>
 	</section>
 	<section class="space-y-3 border-t border-ink pt-6">

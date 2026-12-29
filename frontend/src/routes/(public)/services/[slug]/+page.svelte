@@ -34,6 +34,7 @@
 			<a href={localizeHref(`/services#${service.audience}`)} class="link-caps">{isForYou ? m.for_you() : m.for_business()}</a>
 			<h1 class="display display-xl">{service.title()}</h1>
 			<p class="italic">{service.text()}</p>
+			<p class="label-caps">{m.price()}</p>
 			<a href={localizeHref('/contact')} class="btn">{m.write_to_romain()}</a>
 		</div>
 	</div>

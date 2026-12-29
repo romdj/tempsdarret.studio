@@ -11,7 +11,7 @@
 	let { data }: { data: PageData } = $props();
 
 	const subjects = [
-		{ label: m.category_weddings(), href: '/services/weddings', photo: 'boules', position: '50% 30%' },
+		{ label: m.category_events(), href: '/services/events', photo: 'kaya-112', position: '45% 50%' },
 		{ label: m.category_families(), href: '/portfolio/families', photo: 'a-trois', position: '45% 50%' },
 		{ label: m.category_portraits(), href: '/portfolio/portraits', photo: 'fond-gris', position: '50% 60%' },
 		{ label: m.category_business(), href: '/portfolio/business', photo: 'cuisine', position: '42% 50%' }

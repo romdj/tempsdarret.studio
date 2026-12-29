@@ -15,7 +15,11 @@
 	<title>{m.services()} · Temps d’Arrêt</title>
 </svelte:head>
 
-<h1 class="display display-xl px-6 pb-[clamp(40px,4.4vw,64px)] pt-[clamp(24px,3vw,44px)] text-center">{m.services()}</h1>
+<div class="space-y-4 px-6 pb-[clamp(40px,4.4vw,64px)] pt-[clamp(24px,3vw,44px)] text-center">
+	<h1 class="display display-xl">{m.services()}</h1>
+	<p class="label-caps">{m.price()}</p>
+	<p class="italic">{m.works_across()}</p>
+</div>
 
 {#each sections as { audience, title, script, photo, position }, index (audience)}
 	{@const isFlipped = index % 2 === 1}
