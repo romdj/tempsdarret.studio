@@ -19,8 +19,10 @@
 		people: Invitation[];
 		emails: Email[];
 		tab: string;
+		/** The last refresh failed: this is what was known before. */
+		isOutdated: boolean;
 	}
-	let { shoot, gallery, files, people, emails, tab }: Props = $props();
+	let { shoot, gallery, files, people, emails, tab, isOutdated }: Props = $props();
 
 	const tabs = { images: m.tab_images, access: m.tab_access, activity: m.tab_activity };
 
@@ -72,6 +74,7 @@
 	<ShootForm {shoot} submitLabel={m.save()} onsave={save} />
 </details>
 {#if message}<p role="status">{message}</p>{/if}
+{#if isOutdated}<p role="alert">{m.error_unavailable()}</p>{/if}
 
 <div class="my-6 space-y-2">
 	{#if isOpen(shoot)}

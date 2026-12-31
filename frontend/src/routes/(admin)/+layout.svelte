@@ -1,5 +1,6 @@
 <script lang="ts">
 	import type { Snippet } from 'svelte';
+	import { page } from '$app/state';
 	import AccountHeader from '$lib/look/AccountHeader.svelte';
 	import { m } from '$lib/paraglide/messages';
 
@@ -15,7 +16,8 @@
 </script>
 
 <svelte:head>
-	<title>{m.studio()} · Temps d’Arrêt</title>
+	<!-- Here for all pages: a title set by one page would stay after leaving it -->
+	<title>{page.data['shoot'] ? `${page.data['shoot'].title} · ` : ''}{m.studio()} · Temps d’Arrêt</title>
 </svelte:head>
 
 <AccountHeader {links} />

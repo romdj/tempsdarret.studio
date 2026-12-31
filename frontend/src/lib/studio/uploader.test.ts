@@ -45,4 +45,16 @@ describe('Uploader', () => {
 		await vi.waitFor(() => { expect(uploader.sent).toBe(2); });
 		expect(send.mock.calls.map(([, sent]) => sent.name)).toEqual(['DSC_2.jpg']);
 	});
+
+	it('keeps the files chosen while the service is down, to send them later', async () => {
+		const send = vi.fn<Send>(async () => undefined);
+		const stored = vi.fn(nothing).mockRejectedValueOnce(new Error('offline'));
+		const uploader = new Uploader('s', send, stored);
+		await uploader.add([file('DSC_1.jpg'), file('DSC_2.jpg')]);
+		expect(uploader.failed).toHaveLength(2);
+		expect(send).not.toHaveBeenCalled();
+
+		await uploader.resend();
+		await vi.waitFor(() => { expect(uploader.sent).toBe(2); });
+	});
 });

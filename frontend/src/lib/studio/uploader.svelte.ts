@@ -66,7 +66,9 @@ export class Uploader {
 		this.tooLarge = visible.filter((file) => isSupported(file) && file.size > MAX_SIZE).map(({ name }) => name);
 		const wanted = visible.filter((file) => isSupported(file) && file.size <= MAX_SIZE);
 
-		const known = await this.storedKeys();
+		// Without the list, nothing is sent: resending looks at it again
+		const stored = await this.storedKeys().catch(() => undefined);
+		const known = stored ?? new Set<string>();
 		this.uploads.filter(({ status }) => status !== 'failed').forEach(({ file }) => known.add(keyOf(file.name, file.size)));
 		for (const file of wanted) {
 			const key = keyOf(file.name, file.size);
@@ -77,7 +79,7 @@ export class Uploader {
 			known.add(key);
 			// Chosen again after failing: the new choice replaces the old one
 			this.uploads = this.uploads.filter((upload) => keyOf(upload.file.name, upload.file.size) !== key);
-			this.uploads.push({ file, status: 'waiting', sentBytes: 0 });
+			this.uploads.push({ file, status: stored ? 'waiting' : 'failed', sentBytes: 0 });
 		}
 		this.fill();
 	}

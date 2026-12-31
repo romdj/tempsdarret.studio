@@ -20,11 +20,7 @@
 
 	const add = async (chosen: File[]): Promise<void> => {
 		problem = '';
-		try {
-			await uploader.add(chosen);
-		} catch {
-			problem = m.action_failed();
-		}
+		await uploader.add(chosen);
 	};
 	const choose = async (event: Event & { currentTarget: HTMLInputElement }): Promise<void> => {
 		const input = event.currentTarget;
