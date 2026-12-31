@@ -69,8 +69,8 @@
 <p class="italic">
 	{shoot.clientEmail}{#if shoot.scheduledDate}, {formatDay(shoot.scheduledDate)}{/if}{#if shoot.location}, {shoot.location}{/if}
 </p>
-<details class="my-5 [&[open]>summary]:mb-5">
-	<summary class="label-caps">{m.edit_details()}</summary>
+<details class="my-2 [&[open]>summary]:mb-5">
+	<summary class="label-caps w-fit py-3">{m.edit_details()}</summary>
 	<ShootForm {shoot} submitLabel={m.save()} onsave={save} />
 </details>
 {#if message}<p role="status">{message}</p>{/if}
@@ -96,7 +96,7 @@
 	{/if}
 </div>
 
-<nav class="mb-8 mt-10 flex flex-wrap gap-x-8 border-b border-ink">
+<nav class="mb-8 mt-10 flex flex-wrap gap-x-5 border-b border-ink md:gap-x-8">
 	{#each Object.entries(tabs) as [name, label] (name)}
 		<a href="?tab={name}" aria-current={tab === name ? 'page' : undefined}
 			class="label-caps -mb-px border-b-[3px] py-3 {tab === name ? 'border-ink' : 'border-transparent'}">{label()}</a>

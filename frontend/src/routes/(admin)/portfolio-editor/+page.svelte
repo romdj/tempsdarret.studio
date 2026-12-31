@@ -12,7 +12,7 @@
 {#if data.shoots.length > 0}
 	<!-- A plain form: the choice becomes part of the next page's address -->
 	<form action={localizeHref('/portfolio-editor/new')} class="mb-10 flex max-w-2xl flex-wrap items-end gap-3">
-		<label class="field flex-1">
+		<label class="field min-w-64 flex-1">
 			<span>{m.story_shoot()}</span>
 			<select name="shoot" required class="select">
 				<option value="">{m.story_shoot_choose()}</option>

@@ -41,7 +41,7 @@
 </script>
 
 <details class="mt-16 border-t border-ink pt-5">
-	<summary class="label-caps">{m.delete_shoot()}</summary>
+	<summary class="label-caps w-fit py-3">{m.delete_shoot()}</summary>
 	<form onsubmit={submit} class="mt-4 max-w-md space-y-4">
 		<p>{m.delete_shoot_warning({ count: imageCount, email: shoot.clientEmail ?? '' })}</p>
 		<label class="block">
