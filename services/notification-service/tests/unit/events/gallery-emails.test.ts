@@ -51,15 +51,23 @@ describe('Gallery emails', () => {
       'Bonjour,',
       'Voici votre lien personnel pour «\u00a0Emma & Louis\u00a0».',
       `Ouvrir mon espace\u00a0: ${link}`,
-      'Ce lien ne sert qu’une fois, jusqu’au 24 juillet 2026. Votre appareil restera ensuite connecté.',
+      'Ce lien n’est valable qu’une seule fois, et ce jusqu’au 24 juillet 2026.',
+      'Au-delà de cette date ou si le lien ne fonctionne pas, il est possible de redemander un lien ici.',
+      `Redemander un accès vers mon espace\u00a0: ${appConfig.appBaseUrl}/fr/login`,
       'Temps d’Arrêt'
     ].join('\n\n'));
     expect(sent[0]?.content.html).toContain('Emma &amp; Louis');
     expect(sent[0]?.content.html).toContain(`href="${link}"`);
 
     expect(sent[1]?.content.subject).toBe('Your access to Emma & Louis');
-    expect(sent[1]?.content.message).toContain('This link works once, until 24 July 2026.');
+    expect(sent[1]?.content.message).toContain('This link works only once, until 24 July 2026.');
     expect(sent[1]?.content.message).toContain(`Open my space: ${link}`);
+    expect(sent[1]?.content.html).toContain(`href="${appConfig.appBaseUrl}/en/login"`);
+  });
+
+  it('writes the first day of a month the French way', async () => {
+    await handler.handleInvitationCreated(invitationCreatedEventSchema.parse({ ...invitation, expirationDate: '2028-01-01T12:00:00.000Z' }));
+    expect(sent[0]?.content.message).toContain('jusqu’au 1er janvier 2028.');
   });
 
   it('greets the client by name when it is known', async () => {
@@ -129,7 +137,7 @@ describe('Built-in emails', () => {
   it('says the same things in both languages, and leaves nothing unfilled', async () => {
     const templates = new TemplateService();
     const variables = {
-      eventName: 'Emma', invitedBy: 'emma@example.com', magicLinkUrl: 'https://app/a', galleryUrl: 'https://app/b',
+      eventName: 'Emma', invitedBy: 'emma@example.com', magicLinkUrl: 'https://app/a', loginUrl: 'https://app/fr/login', galleryUrl: 'https://app/b',
       expirationDate: '2026-07-24T12:00:00.000Z', archiveSize: '1 GB', updateMessage: 'Hello'
     };
     const placeholders = (text: string): string[] => [...new Set(text.match(/{{[^}]+}}/g))].sort();

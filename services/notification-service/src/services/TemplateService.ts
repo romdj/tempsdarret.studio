@@ -151,9 +151,10 @@ export class TemplateService implements TemplateRepository {
     // Written out, in the language of the template: 03/01 is not the same day everywhere
     Handlebars.registerHelper('formatDate', (date: string | Date, options: Handlebars.HelperOptions) => {
       const { language } = (options.data as { root: { language?: string } }).root;
-      return new Date(date).toLocaleDateString(language === 'fr' ? 'fr-CH' : 'en-GB', {
+      const written = new Date(date).toLocaleDateString(language === 'fr' ? 'fr-CH' : 'en-GB', {
         day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Europe/Zurich'
       });
+      return language === 'fr' ? written.replace(/^1 /, '1er ') : written;
     });
 
     // Conditional helper

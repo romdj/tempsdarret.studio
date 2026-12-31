@@ -51,3 +51,7 @@ For everything written in French on Temps d'Arrêt. The `french-linguist` agent 
 ## Romain's corrections
 - 2026-12-26: the first French texts were "painful to read". They were correct but translated in
   feel: clipped sentences, blunt imperatives, words set side by side.
+- 2026-12-31, the e-mails: "Ce lien n’est valable qu’une seule fois, et ce jusqu’au 21 janvier 2028" instead of
+  "Ce lien ne sert qu’une fois, jusqu’au…". A complete, slightly formal sentence is preferred to a
+  shortened one. Good news may be said warmly ("Bonne nouvelle !"). Tell the reader what to do when
+  something fails ("il est possible de redemander un lien"). Dates are always written out.

@@ -27,6 +27,9 @@ function formatSize(bytes: number, language: Language): string {
   return language === 'fr' ? `${size.toLocaleString('fr')}\u00a0${unit}o` : `${size} ${unit}B`;
 }
 
+/** Where a client types their address to get a new link */
+const loginUrl = (language: Language): string => `${appConfig.appBaseUrl}/${language}/login`;
+
 export class NotificationEventHandler {
   constructor(private readonly emailService: EmailService) {}
 
@@ -44,6 +47,7 @@ export class NotificationEventHandler {
         clientName: event.clientName,
         eventName: event.shootDetails.eventName,
         magicLinkUrl: event.magicLinkUrl,
+        loginUrl: loginUrl(event.language),
         expirationDate: event.expirationDate,
         photographerName: event.shootDetails.photographerName ?? STUDIO_NAME,
         photographerEmail: event.shootDetails.photographerEmail,
@@ -120,6 +124,7 @@ export class NotificationEventHandler {
       variables: {
         eventName: event.shootTitle ?? STUDIO_NAME,
         magicLinkUrl: event.magicLinkUrl,
+        loginUrl: loginUrl(event.language),
         expirationDate: event.expirationDate,
         photographerName: STUDIO_NAME
       },
