@@ -7,7 +7,7 @@
 		first: Picture;
 		/** In black and white, in front. */
 		second: Picture;
-		script: string;
+		script?: string;
 		positions?: [string, string];
 		/** For photos with text above them, which the upper line would cross. */
 		isUnderText?: boolean;
@@ -22,5 +22,7 @@
 	<span class="hairline -left-20 bottom-0 h-px w-[calc(52%+80px)]"></span>
 	<Photo picture={first} {sizes} position={positions[0]} class="arch absolute left-0 top-0 h-[74%] w-[56%]" />
 	<Photo picture={second} {sizes} position={positions[1]} class="black-and-white absolute right-0 top-[22%] h-[72%] w-[56%]" />
-	<span class="script-on-photo absolute left-[3%] top-[60%] whitespace-nowrap text-[clamp(38px,4.4vw,60px)]">{script}</span>
+	{#if script}
+		<span class="script-on-photo absolute left-[3%] top-[60%] whitespace-nowrap text-[clamp(38px,4.4vw,60px)]">{script}</span>
+	{/if}
 </div>

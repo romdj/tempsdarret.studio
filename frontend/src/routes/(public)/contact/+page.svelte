@@ -1,13 +1,15 @@
 <script lang="ts">
 	import { request } from '$lib/api';
 	import { formatDay } from '$lib/format';
+	import ChoiceLine from '$lib/look/ChoiceLine.svelte';
 	import Duo from '$lib/look/Duo.svelte';
+	import PlaceInput from '$lib/look/PlaceInput.svelte';
 	import { m } from '$lib/paraglide/messages';
 	import { picture } from '$lib/pictures';
 
-	const types = [m.request_portrait(), m.request_party(), m.request_business(), m.request_other()];
+	const types = [m.request_portrait(), m.request_party(), m.request_business(), m.request_other()] as const;
 
-	let type = $state(types[0]);
+	let type = $state<string>(types[0]);
 	let date = $state('');
 	let place = $state('');
 	let name = $state('');
@@ -40,34 +42,23 @@
 		<div class="space-y-5 text-center md:text-left">
 			<h1 class="display !text-[clamp(30px,3.4vw,48px)]">{m.contact_question()}</h1>
 			<p class="italic">{m.contact_promise()}</p>
-			<p class="label-caps">{m.price()}</p>
 			<div>
-				<p class="label-caps mb-1">{m.based_in()}</p>
-				<p class="italic">{m.works_across()}</p>
+				<p><a href="tel:+41795935900" class="inline-flex min-h-11 items-center underline underline-offset-4">+41 79 593 59 00</a></p>
+				<p>{m.contact_area()}</p>
+				<p>{m.price()}</p>
 			</div>
-			<p><a href="tel:+41795935900" class="label-caps inline-flex min-h-11 items-center underline underline-offset-4">+41 79 593 59 00</a></p>
 			<div class="hidden pt-6 md:block">
-				<Duo first={picture('boules')} second={picture('fenetre')} script={m.contact_script()} positions={['50% 40%', '50% 65%']} isUnderText />
+				<Duo first={picture('boules')} second={picture('fenetre')} positions={['50% 40%', '50% 65%']} isUnderText />
 			</div>
 		</div>
 		{#if status === 'sent'}
 			<p role="status" class="self-center border border-ink bg-cream p-8 text-center italic">{m.contact_sent()}</p>
 		{:else}
 			<form onsubmit={submit} class="space-y-6">
-				<fieldset>
-					<legend class="label-caps mb-2">{m.request_type()}</legend>
-					<div class="flex flex-wrap gap-x-6">
-						{#each types as option (option)}
-							<label class="flex min-h-11 items-center gap-2.5 text-xl">
-								<input type="radio" name="type" value={option} bind:group={type} class="h-5 w-5 accent-ink" />
-								{option}
-							</label>
-						{/each}
-					</div>
-				</fieldset>
+				<ChoiceLine legend={m.request_type()} options={types} bind:value={type} />
 				<div class="grid items-end gap-5 sm:grid-cols-2">
 					<label class="field"><span>{m.contact_date()}</span><input type="date" class="input" bind:value={date} /></label>
-					<label class="field"><span>{m.contact_place()}</span><input maxlength="200" class="input" bind:value={place} /></label>
+					<PlaceInput label={m.contact_place()} bind:value={place} />
 					<label class="field">
 						<span>{m.contact_name()}</span>
 						<input autocomplete="name" maxlength="100" required class="input" bind:value={name} />
