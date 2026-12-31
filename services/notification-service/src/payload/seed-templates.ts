@@ -102,7 +102,7 @@ const seedTemplateVariables = async (payload: Payload): Promise<void> => {
       type: 'email',
       category: 'photographer',
       required: false,
-      defaultValue: 'contact@tempsdarret.com',
+      defaultValue: 'contact@tempsdarret.studio',
     },
     {
       name: 'magicLinkUrl',

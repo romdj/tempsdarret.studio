@@ -12,7 +12,7 @@ export const appConfig = {
   contactEmail: firstAddress(process.env['CONTACT_EMAIL']) ?? firstAddress(process.env['STUDIO_EMAILS']) ?? '',
   resend: {
     apiKey: process.env['RESEND_API_KEY'] ?? '',
-    defaultFromEmail: process.env['DEFAULT_FROM_EMAIL'] ?? 'noreply@tempsdarret.com',
+    defaultFromEmail: process.env['DEFAULT_FROM_EMAIL'] ?? 'noreply@tempsdarret.studio',
     defaultFromName: process.env['DEFAULT_FROM_NAME'] ?? "Temps D'arrêt Photography"
   }
 };

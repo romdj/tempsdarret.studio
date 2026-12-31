@@ -251,7 +251,7 @@ services:
       STUDIO_EMAILS: ${STUDIO_EMAILS:?set STUDIO_EMAILS in .env to the address the photographer signs in with}
       CONTACT_EMAIL: ${CONTACT_EMAIL:-}
       RESEND_API_KEY: ${RESEND_API_KEY:-}
-      DEFAULT_FROM_EMAIL: ${RESEND_FROM_EMAIL:-noreply@tempsdarret.com}
+      DEFAULT_FROM_EMAIL: ${RESEND_FROM_EMAIL:-noreply@tempsdarret.studio}
       PAYLOAD_SECRET: ${PAYLOAD_SECRET:-your_payload_secret}
     depends_on:
       mongodb:
