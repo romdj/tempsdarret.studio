@@ -1,3 +1,4 @@
+export * from './handled-events.js';
 export * from './kafka-consumer.js';
 export * from './event-publisher.js';
 

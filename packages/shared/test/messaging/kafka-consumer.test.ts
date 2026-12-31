@@ -73,3 +73,28 @@ describe('dispatchOrSkip', () => {
     await expect(dispatchOrSkip('{"eventType":"shoot.created"}', handlers)).rejects.toThrow('database down');
   });
 });
+
+describe('an event that comes again', () => {
+  const remember = (): { has: (id: string) => Promise<boolean>; add: (id: string) => Promise<void> } => {
+    const ids = new Set<string>();
+    return { has: async (id) => ids.has(id), add: async (id) => { ids.add(id); } };
+  };
+  const delivered = JSON.stringify({ eventId: 'evt_1', eventType: 'shoot.delivered', data: { shootId: 's' } });
+
+  it('is handled once', async () => {
+    const handler = vi.fn();
+    const handled = remember();
+    await dispatchOrSkip(delivered, { 'shoot.delivered': handler }, handled);
+    await dispatchOrSkip(delivered, { 'shoot.delivered': handler }, handled);
+    await dispatchOrSkip(delivered.replace('evt_1', 'evt_2'), { 'shoot.delivered': handler }, handled);
+    expect(handler).toHaveBeenCalledTimes(2);
+  });
+
+  it('is tried again when it failed the first time', async () => {
+    const handler = vi.fn().mockRejectedValueOnce(new Error('database down'));
+    const handled = remember();
+    await expect(dispatchOrSkip(delivered, { 'shoot.delivered': handler }, handled)).rejects.toThrow();
+    await dispatchOrSkip(delivered, { 'shoot.delivered': handler }, handled);
+    expect(handler).toHaveBeenCalledTimes(2);
+  });
+});

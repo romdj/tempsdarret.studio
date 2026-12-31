@@ -105,7 +105,8 @@ export class OutboxPublisher implements EventPublisher {
       if (!row || this.stopped) {
         return;
       }
-      await this.kafka.publish(row.topic, row.event, row.key);
+      // The same id each time it is sent, so consumers can recognise a repeat
+      await this.kafka.publish(row.topic, { eventId: row._id.toString(), ...row.event }, row.key);
     } catch (error) {
       this.producer = 'offline';
       if (row && !this.stopped) {

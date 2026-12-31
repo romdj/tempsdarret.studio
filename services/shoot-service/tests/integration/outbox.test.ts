@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import mongoose from 'mongoose';
 import { authHeaders } from '@tempsdarret/shared/auth/testing';
-import { OutboxPublisher } from '@tempsdarret/shared/messaging';
+import { handledEvents, OutboxPublisher } from '@tempsdarret/shared/messaging';
 import { createServer } from '../../src/server';
 
 describe('Mongo outbox', () => {
@@ -33,8 +33,12 @@ describe('Mongo outbox', () => {
     await publisher.publish('shoots', { n: 3 }, 'a');
     await vi.waitFor(async () => expect(await rows.countDocuments()).toBe(0), { timeout: 10000 });
     expect(kafka.publish.mock.calls.map(([, event]) => event)).toEqual(
-      [1, 1, 1, 1, 2, 3].map(n => ({ n }))
+      [1, 1, 1, 1, 2, 3].map(n => ({ n, eventId: expect.any(String) }))
     );
+    // A repeat carries the same id, so whoever reads it can ignore it
+    const ids = kafka.publish.mock.calls.map(([, event]) => (event as { eventId: string }).eventId);
+    expect(new Set(ids.slice(0, 4)).size).toBe(1);
+    expect(new Set(ids).size).toBe(3);
   });
 
   it('keeps insertion order within one millisecond across a restart', async () => {
@@ -49,7 +53,7 @@ describe('Mongo outbox', () => {
     publisher = new OutboxPublisher(kafka);
     await publisher.connect();
     await vi.waitFor(async () => expect(await rows.countDocuments()).toBe(0));
-    expect(kafka.publish.mock.calls).toEqual([3, 1, 2].map(n => ['shoots', { n }, 'a']));
+    expect(kafka.publish.mock.calls).toEqual([3, 1, 2].map(n => ['shoots', { n, eventId: expect.any(String) }, 'a']));
   });
 
   it('accepts a shoot while Kafka is down and stops without waiting for retry', async () => {
@@ -82,5 +86,11 @@ describe('Mongo outbox', () => {
     await publisher.publish('shoots', { n: 1 });
     await vi.waitFor(() => expect(kafka.publish).toHaveBeenCalledOnce(), { timeout: 2500 });
     expect(kafka.connect).toHaveBeenCalledTimes(2);
+  });
+
+  it('remembers handled events for each service', async () => {
+    await handledEvents('one').add('evt');
+    expect(await handledEvents('one').has('evt')).toBe(true);
+    expect(await handledEvents('two').has('evt')).toBe(false);
   });
 });
