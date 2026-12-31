@@ -155,8 +155,8 @@ export class GalleryHandlers {
     reply: FastifyReply
   ): Promise<FastifyReply> {
     try {
+      await this.stories.withdraw(request.params.galleryId);
       const deleted = await this.galleryService.deleteGallery(request.params.galleryId);
-      await this.stories.announce(request.params.galleryId);
 
       if (!deleted) {
         return reply.code(404).send({

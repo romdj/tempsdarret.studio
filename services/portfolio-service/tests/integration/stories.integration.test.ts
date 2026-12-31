@@ -132,4 +132,38 @@ describe('Stories', () => {
     expect((await visit(url)).statusCode).toBe(401);
     expect((await studio('GET', url)).statusCode).toBe(200);
   });
+
+  it('keeps the photos of one tab when two tabs save at once', async () => {
+    const save = async (...ids: string[]): Promise<unknown> =>
+      studio('PUT', `/galleries/${galleryId}/photos`, { photos: ids.map((fileId) => ({ fileId })) });
+    await Promise.all([save('a', 'b'), save('c'), save('b', 'c')]);
+    const { data } = (await studio('GET', `/galleries/${galleryId}/images`)).json();
+    // Any of them may arrive last, but never a mix
+    expect(['a,b', 'c', 'b,c']).toContain(data.map((image: { fileId: string }) => image.fileId).join());
+  });
+
+  it('ends with the latest state when published and hidden at once', async () => {
+    await Promise.all([publishStory(), publishStory(false)]);
+    const { data } = (await studio('GET', `/galleries/${galleryId}`)).json();
+    expect(lastPublic()).toEqual(data.isPublished ? ['b', 'a'] : []);
+  });
+
+  it('announces after a restart what a crash kept back', async () => {
+    await publishStory();
+    // Hidden in the database, but the service stopped before saying so
+    await mongoose.model('Gallery').updateOne({ id: galleryId }, { isPublished: false });
+    expect(lastPublic()).toEqual(['b', 'a']);
+    await app.getStories().announceAll();
+    expect(lastPublic()).toEqual([]);
+  });
+
+  it('hides the photos before a story is deleted', async () => {
+    await publishStory();
+    publish.mockRejectedValueOnce(new Error('stopped halfway'));
+    expect((await studio('DELETE', `/galleries/${galleryId}`)).statusCode).toBe(500);
+    // Still there, hidden, so a restart or a second try announces it
+    expect((await studio('GET', `/galleries/${galleryId}`)).json().data.isPublished).toBe(false);
+    expect((await studio('DELETE', `/galleries/${galleryId}`)).statusCode).toBe(200);
+    expect(lastPublic()).toEqual([]);
+  });
 });

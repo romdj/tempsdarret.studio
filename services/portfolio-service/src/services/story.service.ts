@@ -48,7 +48,16 @@ const isStory = (gallery: IGalleryDocument): boolean =>
  * are public, and it tells file-service whenever that changes.
  */
 export class StoryService {
+  // One change at a time, so the last list announced is the last one saved
+  private turn: Promise<unknown> = Promise.resolve();
+
   constructor(private readonly eventPublisher: EventPublisher) {}
+
+  private async inTurn<T>(change: () => Promise<T>): Promise<T> {
+    const result = this.turn.then(change);
+    this.turn = result.catch(() => undefined);
+    return result;
+  }
 
   async list(): Promise<StorySummary[]> {
     const portfolios = await PortfolioModel.find({ visibility: 'public' }).sort({ displayOrder: 1, createdAt: -1 });
@@ -85,10 +94,14 @@ export class StoryService {
     if (unknown.length > 0) {
       throw new UnknownPhotosError(unknown);
     }
-    await GalleryImageModel.deleteMany({ galleryId });
-    await GalleryImageModel.insertMany(photos.map(({ fileId, caption, isCover }, displayOrder) => ({
-      id: generateGalleryImageId(), galleryId, fileId, caption, displayOrder, isFeatured: isCover ?? false
-    })));
+    await this.inTurn(async () => {
+      const added = photos.map(({ fileId, caption, isCover }, displayOrder) => ({
+        id: generateGalleryImageId(), galleryId, fileId, caption, displayOrder, isFeatured: isCover ?? false
+      }));
+      // The previous choice goes last, so a crash cannot lose both
+      await GalleryImageModel.insertMany(added);
+      await GalleryImageModel.deleteMany({ galleryId, id: { $nin: added.map(({ id }) => id) } });
+    });
     await this.announce(galleryId);
     return true;
   }
@@ -99,6 +112,10 @@ export class StoryService {
    * that arrives twice changes nothing.
    */
   async announce(galleryId: string): Promise<void> {
+    await this.inTurn(async () => this.publishPhotosOf(galleryId));
+  }
+
+  private async publishPhotosOf(galleryId: string): Promise<void> {
     const gallery = await GalleryModel.findOne({ id: galleryId });
     const visible = gallery && isStory(gallery) &&
       await PortfolioModel.exists({ id: gallery.portfolioId, visibility: { $ne: 'private' } });
@@ -109,6 +126,19 @@ export class StoryService {
       fileIds: images.map((image) => image.fileId),
       timestamp: new Date().toISOString()
     }, galleryId);
+  }
+
+  /** On each start: a crash may have come between a change and its announcement. */
+  async announceAll(): Promise<void> {
+    for (const { id } of await GalleryModel.find().select('id').lean<{ id: string }[]>()) {
+      await this.announce(id);
+    }
+  }
+
+  /** Hides a gallery before it is deleted: once gone, nobody would announce it again. */
+  async withdraw(galleryId: string): Promise<void> {
+    await GalleryModel.updateOne({ id: galleryId }, { isPublished: false });
+    await this.announce(galleryId);
   }
 
   async announcePortfolio(portfolioId: string): Promise<void> {
@@ -133,9 +163,9 @@ export class StoryService {
       const { shootId } = z.object({ shootId: z.string().min(1) }).parse(event);
       const galleries = await GalleryModel.find({ shootId });
       for (const { id } of galleries as { id: string }[]) {
+        await this.withdraw(id);
         await GalleryImageModel.deleteMany({ galleryId: id });
         await GalleryModel.deleteOne({ id });
-        await this.announce(id);
       }
       await this.forget(await photoIdsOfShoot(shootId));
     }

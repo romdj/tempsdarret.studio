@@ -42,6 +42,7 @@ class PortfolioServiceApp {
       });
 
       await this.eventPublisher.connect();
+      await this.stories.announceAll();
       await this.consumer.start(['files', 'shoots', SESSION_TOPIC]);
 
       // Setup dependencies following functional structure
@@ -96,12 +97,13 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const app = new PortfolioServiceApp();
 
   // Graceful shutdown
-  process.on('SIGINT', async () => {
-    // eslint-disable-next-line no-console
-    console.log('Shutting down Portfolio Service...');
-    await app.stop();
-    process.exit(0);
-  });
+  for (const signal of ['SIGINT', 'SIGTERM'] as const) {
+    process.once(signal, () => {
+      // eslint-disable-next-line no-console
+      console.log('Shutting down Portfolio Service...');
+      void app.stop().then(() => process.exit(0));
+    });
+  }
 
   // eslint-disable-next-line no-console
   app.start().catch(console.error);
