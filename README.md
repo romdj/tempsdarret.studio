@@ -51,7 +51,7 @@ git clone <repository-url>
 cd tempsdarret.studio
 
 # 2. Install dependencies
-npm install
+pnpm install
 
 # 3. Configure environment
 cp .env.example .env
@@ -99,7 +99,7 @@ For detailed setup including email configuration, see **[SETUP.md](./SETUP.md)**
 For detailed setup instructions including cross-platform support (Linux, macOS, Windows) and Docker-based development, see **[📋 Local Development Guide](run_locally.md)**.
 
 ### Prerequisites
-- **Node.js 24+** and **npm 10+** (check with `node --version`)
+- **Node.js 24+** and **pnpm 10+** (check with `node --version`)
 - **Docker & Docker Compose** (recommended for easy setup)
 - **Git** for version control
 
@@ -124,7 +124,7 @@ open http://localhost:3001  # Admin UI
    ```bash
    git clone <repository-url>
    cd tempsdarret-studio
-   npm run install:all
+   pnpm install
    ```
 
 2. **Environment Configuration**
@@ -135,7 +135,7 @@ open http://localhost:3001  # Admin UI
 
 3. **Start Development Environment**
    ```bash
-   npm run dev
+   pnpm run dev
    ```
    
    **Access Points:**
@@ -147,25 +147,25 @@ open http://localhost:3001  # Admin UI
 
 ```bash
 # Run all tests
-npm run test
+pnpm run test
 
 # Run tests with coverage
-npm run test:coverage
+pnpm run test:coverage
 
 # Run specific service tests
-npm run test:shoot-service
+pnpm run test:shoot-service
 ```
 
 ### Production Deployment
 
 1. **Build All Services**
    ```bash
-   npm run build
+   pnpm run build
    ```
 
 2. **Docker Deployment**
    ```bash
-   npm run docker:up:build
+   pnpm run docker:up:build
    ```
 
 3. **Health Check**
@@ -207,26 +207,26 @@ tempsdarret-studio/
 ## 🔄 Development Workflow
 
 ### Monorepo Management
-This project uses **npm workspaces** for coordinated development across all services:
+This project uses **pnpm workspaces** for coordinated development across all services:
 
 ```bash
 # Install dependencies for all workspaces
-npm run install:all
+pnpm install
 
 # Build all packages and services in dependency order
-npm run build
+pnpm run build
 
 # Run linting and formatting across all workspaces  
-npm run lint
+pnpm run lint
 
 # Type checking for all TypeScript code
-npm run check
+pnpm run check
 
 # Clean all build artifacts and node_modules
-npm run clean
+pnpm run clean
 
 # Reset entire project (clean + install + build)
-npm run reset
+pnpm run reset
 ```
 
 ### Testing Strategy
@@ -238,19 +238,18 @@ Following **Test-Driven Development (TDD)** principles:
 - **⚛️ Component Tests**: Frontend component behavior and integration
 
 ```bash
-# TDD workflow commands
-npm run test:watch              # Continuous testing during development
-npm run test:coverage           # Coverage reports for quality gates
-npm run test:integration        # Service integration validation
+pnpm run test:coverage           # Coverage reports for quality gates
+cd services/user-service && pnpm run test:watch        # While working on one service
+cd services/user-service && pnpm run test:integration  # Needs MongoDB and Kafka
 ```
 
 ### Schema-First Development
 Ensuring API consistency across all services:
 
 1. **Define Schemas**: Update TypeSpec models in `packages/models/`
-2. **Generate Types**: `npm run build:models` creates TypeScript definitions
+2. **Generate Types**: `pnpm run build:models` creates TypeScript definitions
 3. **Implement Services**: Use generated types for type-safe development
-4. **Update Documentation**: `npm run docs:generate` creates API docs
+4. **Update Documentation**: `pnpm run docs:generate` creates API docs
 
 ### Event-Driven Development
 Building resilient microservices workflows:
@@ -292,24 +291,6 @@ Building resilient microservices workflows:
 ```bash
 # Check service health
 curl http://localhost:3001/api/health
-
-# Monitor file processing
-npm run monitor:files
-
-# View system metrics
-npm run monitor:system
-```
-
-### Backup & Recovery
-```bash
-# Create database backup
-npm run backup:create
-
-# Restore from backup
-npm run backup:restore <backup-date>
-
-# Verify backup integrity
-npm run backup:verify
 ```
 
 ## 🤝 Contributing
@@ -333,8 +314,6 @@ This project is licensed under the **MIT License** - see the [LICENSE](LICENSE) 
 ## 🆘 Support & Documentation
 
 - **🏗️ Architecture Questions**: See [ARC42 Documentation](docs/architecture/arc42-sad.md)
-- **🔧 Development Issues**: Check [Development Guide](docs/DEVELOPMENT.md)
-- **🚀 Deployment Help**: Review [Infrastructure Guide](infrastructure/README.md)
 - **📚 API References**: Browse [Generated API Docs](docs/api/index.html)
 
 ## Roadmaps & Legacy Documentation
@@ -342,4 +321,4 @@ This project is licensed under the **MIT License** - see the [LICENSE](LICENSE) 
 - [Implementation Roadmap](./implementation_roadmap.md)
 - [Backend Microservices](./backend_roadmap.md)
 - [MongoDB Data Model](./mongodb_roadmap.md)
-- [Best Practices](./BEST_PRACTICES.md)
+- [Rules for agents](./CLAUDE.md)

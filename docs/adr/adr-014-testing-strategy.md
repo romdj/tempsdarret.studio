@@ -2,7 +2,9 @@
 
 ## Status
 
-Accepted
+Accepted, but no longer followed for the backend: every package tests with Vitest,
+and Jest is not used. This note corrects the record (2026-12-31); the decision to
+replace it is still to be written.
 
 ## Date
 
