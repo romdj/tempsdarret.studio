@@ -26,6 +26,9 @@ while true; do
   done
   free=$(df --output=avail -BG /storage | tail -1 | tr -dc 0-9)
   [ "$free" -ge "${MINIMUM_FREE_GB:-50}" ] || problems+="Only $free GB left for photos"$'\n'
+  # The database and Docker itself are on the system disk
+  free=$(df --output=avail -BG / | tail -1 | tr -dc 0-9)
+  [ "$free" -ge 10 ] || problems+="Only $free GB left on the system disk"$'\n'
 
   [ -z "$problems" ] || printf '%s' "$problems" >&2
   # One bad minute is a restart or an update. Two in a row is a problem.

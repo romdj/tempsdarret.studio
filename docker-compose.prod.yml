@@ -200,6 +200,13 @@ services:
     profiles: [development]
 
 volumes:
+  # The photos live in a folder of your choice. Nothing starts without it, so an
+  # unplugged disk never sends them to the system disk.
+  file-storage:
+    driver_opts:
+      type: none
+      o: bind
+      device: ${PHOTOS_DIR:?set PHOTOS_DIR in .env to a folder on the disk for the photos}
   caddy-data:
   kafka-data:
   zookeeper-data:
