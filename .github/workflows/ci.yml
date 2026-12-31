@@ -133,6 +133,10 @@ jobs:
           MONGO_TEST_BASE_URI: mongodb://test:test@localhost:27017
           KAFKA_BROKERS: localhost:9092
 
+      - name: Website tests
+        if: ${{ !cancelled() }}
+        run: pnpm --filter ./frontend run test:unit
+
       - name: Full journeys across services
         if: ${{ !cancelled() }}
         run: cd services/common/tests && pnpm run test:e2e:inprocess

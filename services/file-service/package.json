@@ -12,11 +12,11 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "test:coverage": "vitest run --coverage",
-    "test:integration": "vitest run tests/integration --passWithNoTests",
-    "test:unit": "vitest run tests/services tests/handlers --passWithNoTests",
+    "test:integration": "vitest run tests/integration",
+    "test:unit": "vitest run tests/services tests/handlers",
     "lint": "eslint src",
     "check": "tsc --noEmit",
-    "test:component": "vitest run tests/component --passWithNoTests",
+    "test:component": "vitest run tests/component",
     "test:contract": "vitest run tests/contract --passWithNoTests"
   },
   "dependencies": {

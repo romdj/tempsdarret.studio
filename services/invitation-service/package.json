@@ -11,14 +11,14 @@
     "start": "tsx src/main.ts",
     "test": "vitest run",
     "test:watch": "vitest",
-    "test:unit": "vitest run tests/services --passWithNoTests",
-    "test:contract": "vitest run tests/contract --passWithNoTests",
+    "test:unit": "vitest run tests/services",
+    "test:contract": "vitest run tests/contract",
     "test:coverage": "vitest run --coverage",
     "lint": "eslint src",
     "lint:fix": "eslint src --fix",
     "check": "tsc --noEmit",
     "typecheck": "tsc --noEmit",
-    "test:component": "vitest run tests/component --passWithNoTests",
+    "test:component": "vitest run tests/component",
     "test:integration": "vitest run tests/integration --passWithNoTests"
   },
   "dependencies": {
