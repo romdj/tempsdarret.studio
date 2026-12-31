@@ -198,28 +198,28 @@ export class FileService {
   }
 
   /**
-   * Delete file and cleanup storage
+   * Deletes a file everywhere. The record goes last, so after a failure the file
+   * is still listed (as failed) and can be deleted again.
    */
   async deleteFile(fileId: string): Promise<boolean> {
-    const doc = await this.fileModel.findById(fileId);
+    // No longer "processing", so web sizes still being made are not announced
+    const doc = await this.fileModel.findByIdAndUpdate(fileId, { processingStatus: 'failed' });
     if (!doc) {
       return false;
     }
+    const { shootId, filename, storagePath } = transformFileDocument(doc);
 
-    const fileModel = transformFileDocument(doc);
-
-    await this.fileModel.deleteOne({ _id: fileId });
-    await this.storageService.deleteFile(fileModel.storagePath);
-    await this.storageService.deleteVariants(fileId);
-
-    // Emit file deleted event
+    // Takes it out of the gallery and off the public site
     await this.eventEmitter.emitFileDeleted({
       fileId,
-      shootId: fileModel.shootId,
-      originalName: fileModel.filename,
+      shootId,
+      originalName: filename,
       deletedAt: new Date().toISOString(),
       cleanupStatus: 'completed',
     });
+    await this.storageService.deleteFile(storagePath);
+    await this.storageService.deleteVariants(fileId);
+    await this.fileModel.deleteOne({ _id: fileId });
 
     return true;
   }

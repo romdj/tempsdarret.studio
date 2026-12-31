@@ -31,6 +31,7 @@ const mockArchiveService = {
   createArchive: vi.fn(),
   getArchiveById: vi.fn(),
   createArchiveDownloadStream: vi.fn(),
+  discardWithFile: vi.fn(),
 } as Mocked<ArchiveService>;
 
 // Mock Fastify request/reply

@@ -88,16 +88,10 @@ export class StorageService {
   }
 
   /**
-   * Delete file from filesystem
+   * Deletes a file. One that is already gone is fine, any other error is not.
    */
   async deleteFile(storagePath: string): Promise<void> {
-    const fullPath = path.join(this.config.basePath, storagePath);
-    try {
-      await fs.unlink(fullPath);
-    } catch (error) {
-      // File might not exist, which is okay for deletion
-      console.warn(`Failed to delete file ${storagePath}:`, error);
-    }
+    await fs.rm(this.resolvePath(storagePath), { force: true });
   }
 
   /**

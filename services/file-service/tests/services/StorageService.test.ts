@@ -136,23 +136,13 @@ describe('StorageService', () => {
   });
 
   describe('deleteFile', () => {
-    it('should delete file successfully', async () => {
-      const storagePath = '2024/01/file123.jpg';
+    it('reports a file the disk refuses to delete', async () => {
+      mockFs.rm.mockResolvedValueOnce(undefined).mockRejectedValueOnce(new Error('busy'));
 
-      mockFs.unlink.mockResolvedValue();
+      await storageService.deleteFile('2024/01/file123.jpg');
 
-      await storageService.deleteFile(storagePath);
-
-      expect(mockFs.unlink).toHaveBeenCalledWith('/data/files/2024/01/file123.jpg');
-    });
-
-    it('should handle file deletion errors gracefully', async () => {
-      const storagePath = '2024/01/file123.jpg';
-
-      mockFs.unlink.mockRejectedValue(new Error('File not found'));
-
-      // Should not throw
-      await expect(storageService.deleteFile(storagePath)).resolves.toBeUndefined();
+      expect(mockFs.rm).toHaveBeenCalledWith('/data/files/2024/01/file123.jpg', { force: true });
+      await expect(storageService.deleteFile('2024/01/file123.jpg')).rejects.toThrow('busy');
     });
   });
 

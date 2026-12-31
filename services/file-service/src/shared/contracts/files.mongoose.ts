@@ -96,6 +96,7 @@ fileSchema.index({ createdAt: -1 });
 
 archiveSchema.index({ shootId: 1, type: 1 });
 archiveSchema.index({ expiresAt: 1 }); // For cleanup
+archiveSchema.index({ fileIds: 1 });
 archiveSchema.index({ status: 1, createdAt: -1 });
 
 // Pre-save middleware for storage path generation

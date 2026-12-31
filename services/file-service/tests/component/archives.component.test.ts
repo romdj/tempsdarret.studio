@@ -140,3 +140,47 @@ it('closes during writing, removes the partial ZIP and resumes on restart', asyn
   await start();
   await waitFor(job.id, 'completed');
 });
+
+const remove = async (id: string): Promise<number> =>
+  (await server.app.inject({ method: 'DELETE', url: '/files/' + id })).statusCode;
+
+it('takes back a finished ZIP when one of its photos is deleted, and no other', async () => {
+  const both = await post();
+  const other = await post(['b']);
+  await waitFor(both.id, 'completed');
+  await waitFor(other.id, 'completed');
+
+  expect(await remove('a')).toBe(200);
+
+  expect((await server.app.inject(both.downloadUrl)).statusCode).toBe(404);
+  expect((await server.app.inject(other.downloadUrl)).statusCode).toBe(200);
+  expect(await fs.readdir(path.join(dir, 'archives'))).toEqual([other.id + '.zip']);
+});
+
+it('writes a ZIP again when one of its photos is deleted meanwhile', async () => {
+  const input = new PassThrough();
+  vi.spyOn(fs, 'open').mockResolvedValueOnce({ createReadStream: () => input } as unknown as fs.FileHandle);
+  const job = await post(['a', 'b']);
+  await vi.waitFor(() => expect(input.readableFlowing).toBe(true));
+  expect(await remove('a')).toBe(200);
+  input.end('photo a');
+  await waitFor(job.id, 'completed');
+  const zip = (await server.app.inject(job.downloadUrl)).rawPayload;
+  expect(zip.includes('b.jpg')).toBe(true);
+  expect(zip.includes('a.jpg')).toBe(false);
+  await vi.waitFor(() => {
+    expect(publish.mock.calls.filter(([, event]) => event.eventType === 'archive.ready')).toHaveLength(1);
+  });
+});
+
+it('keeps a photo listed when the disk refuses to delete it, so it can be deleted again', async () => {
+  vi.spyOn(fs, 'rm').mockRejectedValueOnce(Object.assign(new Error('busy'), { code: 'EBUSY' }));
+  expect(await remove('a')).toBe(500);
+  // Out of the gallery already
+  expect(publish.mock.calls.map(([, event]) => event.eventType)).toContain('file.deleted');
+  expect((await server.app.inject('/files/a')).json().data.processingStatus).toBe('failed');
+
+  expect(await remove('a')).toBe(200);
+  expect((await server.app.inject('/files/a')).statusCode).toBe(404);
+  expect(await fs.readdir(dir)).not.toContain('a');
+});

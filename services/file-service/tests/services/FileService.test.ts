@@ -20,6 +20,7 @@ mockFileModel.findById = vi.fn();
 mockFileModel.find = vi.fn();
 mockFileModel.countDocuments = vi.fn();
 mockFileModel.updateOne = vi.fn();
+mockFileModel.findByIdAndUpdate = vi.fn();
 mockFileModel.deleteOne = vi.fn();
 
 // Build a persisted file document mock whose `save()` resolves to itself,
@@ -328,7 +329,7 @@ describe('FileService', () => {
         updatedAt: '2024-01-01T00:00:00Z',
       };
 
-      mockFileModel.findById.mockResolvedValue(mockFile);
+      mockFileModel.findByIdAndUpdate.mockResolvedValue(mockFile);
       mockStorageService.deleteFile.mockResolvedValue();
       mockFileModel.deleteOne.mockResolvedValue({ deletedCount: 1 });
 
@@ -340,7 +341,7 @@ describe('FileService', () => {
     });
 
     it('should return false for non-existent file', async () => {
-      mockFileModel.findById.mockResolvedValue(null);
+      mockFileModel.findByIdAndUpdate.mockResolvedValue(null);
 
       const result = await fileService.deleteFile('nonexistent');
 

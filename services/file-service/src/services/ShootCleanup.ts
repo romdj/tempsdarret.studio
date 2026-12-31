@@ -1,4 +1,3 @@
-import fs from 'node:fs/promises';
 import { setTimeout as delay } from 'node:timers/promises';
 import type { Model } from 'mongoose';
 import { removeGuestsOf } from '../persistence/guests.js';
@@ -53,7 +52,7 @@ export class ShootCleanup {
     for await (const file of this.files.find({ shootId }).cursor()) {
       if (signal.aborted) {return;}
       // The record goes last: without it, a file left on the disk is never found again
-      await fs.rm(this.storage.resolvePath(file.storagePath), { force: true });
+      await this.storage.deleteFile(file.storagePath);
       await this.storage.deleteVariants(file._id);
       await this.files.deleteOne({ _id: file._id });
     }

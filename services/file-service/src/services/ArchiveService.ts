@@ -150,6 +150,17 @@ export class ArchiveService {
   }
 
   /**
+   * Takes a deleted file out of the ZIPs: a finished one is deleted, one being
+   * written starts again without the file.
+   */
+  async discardWithFile(fileId: string): Promise<void> {
+    for (const { _id } of await this.archiveModel.find({ fileIds: fileId, status: 'completed' }).select('_id')) {
+      await this.deleteArchive(_id);
+    }
+    await this.archiveModel.updateMany({ fileIds: fileId, status: 'processing' }, { status: 'pending' });
+  }
+
+  /**
    * Cleanup expired archives
    */
   async cleanupExpiredArchives(): Promise<number> {
@@ -248,11 +259,11 @@ export class ArchiveService {
 
     const readyAt = new Date();
     const expiresAt = new Date(readyAt.getTime() + this.config.defaultExpirationDays * 86400000);
-    const ready = await this.archiveModel.findByIdAndUpdate(
-      archiveId, { status: 'completed', size, expiresAt }, { new: true }
+    const ready = await this.archiveModel.findOneAndUpdate(
+      { _id: archiveId, status: 'processing' }, { status: 'completed', size, expiresAt }, { new: true }
     );
     if (!ready) {
-      // Its shoot was deleted while the ZIP was being written
+      // Its shoot or one of its files was deleted while the ZIP was being written
       await fs.rm(destination, { force: true });
       return;
     }

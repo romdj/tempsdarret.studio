@@ -295,11 +295,15 @@ export class FileHandlers {
   ): Promise<SuccessResponse<{ deleted: boolean }> | ApiError> {
     try {
       const { fileId } = request.params;
+      // First, so a file is not gone from the list while a ZIP still holds it
+      await this.archiveService.discardWithFile(fileId);
       const deleted = await this.fileService.deleteFile(fileId);
       if (!deleted) {
         reply.code(404);
         return { success: false, error: { code: 'FILE_NOT_FOUND', message: 'File not found' } };
       }
+      // Again, for a ZIP asked for in the meantime
+      await this.archiveService.discardWithFile(fileId);
 
       return {
         success: true,
