@@ -21,13 +21,15 @@ tempsdarret.studio/
 ├── services/             # Node.js microservices
 │   ├── user-service/     # Authentication & user management
 │   ├── invitation-service/   # Magic link invitations
-│   ├── event-service/    # Project & gallery management
+│   ├── shoot-service/    # Shoots & galleries
 │   ├── file-service/     # Photo storage & processing
 │   ├── portfolio-service/# Public portfolio curation
 │   └── notification-service/ # Email communications
-├── api-gateway/          # Backend for Frontend
-├── shared/              # Common types & utilities
-├── infrastructure/      # Docker & deployment configs
+├── packages/
+│   ├── shared/           # Common types & utilities
+│   ├── models/           # API contracts (TypeSpec)
+│   └── events/           # Event contracts (AsyncAPI)
+├── infrastructure/      # Kong gateway, Kafka & deployment configs
 └── dev-tools/          # Development utilities
 ```
 
@@ -59,8 +61,8 @@ work is merged to `dev`, and `dev` goes to `main` only when the owner decides.
 ## 🚀 Development Process
 
 ### Prerequisites
-- Node.js ≥22.0.0
-- npm ≥10.0.0
+- Node.js ≥24.0.0
+- pnpm ≥10.0.0 (npm is refused)
 - Docker (for local development)
 
 ### Setup
@@ -68,13 +70,10 @@ work is merged to `dev`, and `dev` goes to `main` only when the owner decides.
 # Clone and install
 git clone https://github.com/romdj/tempsdarret.studio.git
 cd tempsdarret.studio
-npm install
+pnpm install
 
-# Install all workspace dependencies
-npm run install:all
-
-# Build shared package first
-cd shared && npm run build && cd ..
+# Build the shared packages first
+pnpm run build
 ```
 
 ### Trunk-Based Development Workflow
@@ -117,7 +116,7 @@ git commit -m "feat!: redesign project access API"
 git commit -m "docs(api): update authentication flow documentation"
 git commit -m "test(user-service): add integration tests for magic links"
 git commit -m "chore: update dependencies to latest versions"
-git commit -m "refactor(event-service): simplify project creation logic"
+git commit -m "refactor(shoot-service): simplify project creation logic"
 ```
 
 ### Local Validation
@@ -126,12 +125,12 @@ Before pushing, run our validation suite:
 
 ```bash
 # Quick validation (runs automatically on commit)
-npm run lint
-npm run check
-npm test
+pnpm run lint
+pnpm run check
+pnpm test
 
 # Build validation
-npm run build
+pnpm run build
 ```
 
 ### Feature Flags for Incomplete Features
@@ -166,27 +165,27 @@ if (FEATURES.ENABLE_NEW_GALLERY_UI) {
 
 ```bash
 # Development (only for implemented workspaces)
-cd frontend && npm run dev          # Start frontend development
-cd services/user-service && npm run dev    # Start specific service
-cd shared && npm run dev            # Watch shared package
+cd frontend && pnpm run dev          # Start frontend development
+cd services/user-service && pnpm run dev    # Start specific service
+cd packages/shared && pnpm run dev            # Watch shared package
 
 # Quality Assurance
-npm run lint                        # Lint implemented workspaces
-npm run check                       # Type checking
-npm test                           # Run tests for implemented workspaces
+pnpm run lint                        # Lint implemented workspaces
+pnpm run check                       # Type checking
+pnpm test                           # Run tests for implemented workspaces
 
 # Building
-npm run build                      # Build all implemented workspaces
-cd shared && npm run build         # Build specific workspace
+pnpm run build                      # Build all implemented workspaces
+cd packages/shared && pnpm run build         # Build specific workspace
 ```
 
 ### Workspace-Specific Development
 
 ```bash
 # Work in appropriate workspace
-cd frontend && npm run dev          # Frontend changes
-cd services/portfolio-service && npm run dev    # Service changes
-cd shared && npm run dev            # Shared utilities
+cd frontend && pnpm run dev          # Frontend changes
+cd services/portfolio-service && pnpm run dev    # Service changes
+cd packages/shared && pnpm run dev            # Shared utilities
 ```
 
 ## 📝 Code Standards
@@ -273,16 +272,16 @@ Frontend → API Gateway → Services → Database/Files
 ### Test Requirements
 - **New features** must include tests
 - **Bug fixes** should include regression tests
-- **Co-located tests** (`.spec.ts` files next to source)
+- **Tests** live in each package's `tests/` folder (`test/` in `packages/shared`), and next to the source in `frontend/`. Everything runs with Vitest
 
 ### Test Types
 ```bash
 # Unit tests for implemented workspaces
-cd shared && npm test
-cd services/user-service && npm test
+cd packages/shared && pnpm test
+cd services/user-service && pnpm test
 
 # Integration tests (when services are implemented)
-npm run test:integration
+cd services/user-service && pnpm run test:integration
 ```
 
 ## 📦 Photography Business Context
@@ -310,7 +309,7 @@ Understanding the photography workflow helps with better contributions:
 - **Client data privacy**: Ensure proper access controls
 - **File access**: Validate permissions before serving files
 - **Magic links**: Proper expiration and token validation
-- **Audit dependencies** regularly (`npm audit`)
+- **Audit dependencies** regularly (`pnpm audit`)
 
 ## 🐛 Reporting Issues
 
@@ -344,7 +343,7 @@ Include:
 ## 📚 Additional Resources
 
 - [Implementation Roadmap](./implementation_roadmap.md)
-- [Best Practices](./BEST_PRACTICES.md)
+- [Rules for agents](./CLAUDE.md)
 - [Semantic Versioning](https://semver.org/)
 - [Conventional Commits](https://www.conventionalcommits.org/)
 
