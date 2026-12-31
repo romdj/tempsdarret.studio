@@ -9,6 +9,7 @@
 	let { data }: { data: PageData } = $props();
 
 	const service = $derived(data.service);
+	const intro = $derived((service.intro ?? service.text)());
 	const isForYou = $derived(service.audience === 'you');
 	const steps = [
 		{ step: m.step_one(), title: m.step_write(), text: m.step_write_text() },
@@ -19,7 +20,7 @@
 
 <svelte:head>
 	<title>{service.title()} · Temps d’Arrêt</title>
-	<meta name="description" content={service.text()} />
+	<meta name="description" content={intro} />
 </svelte:head>
 
 <section class="overflow-hidden bg-[linear-gradient(theme(colors.lake)_calc(100%-90px),theme(colors.cream)_calc(100%-90px))]">
@@ -33,7 +34,7 @@
 		<div class="flex flex-col items-center gap-5 text-center md:items-start md:text-left">
 			<a href={localizeHref(`/services#${service.audience}`)} class="link-caps">{isForYou ? m.for_you() : m.for_business()}</a>
 			<h1 class="display display-xl">{service.title()}</h1>
-			<p class="italic">{service.text()}</p>
+			<p class="italic">{intro}</p>
 			<p class="label-caps">{m.price()}</p>
 			<a href={localizeHref('/contact')} class="btn">{m.write_to_romain()}</a>
 		</div>

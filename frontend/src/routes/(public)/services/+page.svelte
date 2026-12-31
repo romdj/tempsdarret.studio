@@ -41,6 +41,7 @@
 							<a href={localizeHref(`/services/${service.slug}`)} class="block py-[17px] transition-opacity hover:opacity-60">
 								<h3 class="label-caps mb-1 !text-[15px]">{service.title()}</h3>
 								<p class="text-xl italic leading-snug">{service.text()}</p>
+								{#if service.hasPriceInList}<p class="text-xl leading-snug">{m.price()}</p>{/if}
 							</a>
 						</li>
 					{/each}

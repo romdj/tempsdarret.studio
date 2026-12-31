@@ -6,6 +6,10 @@ export interface Service {
 	audience: 'you' | 'business';
 	title: () => string;
 	text: () => string;
+	/** For the page of the service, when the text of the list is too short there. */
+	intro?: () => string;
+	/** Shows the price in the list too. */
+	hasPriceInList?: boolean;
 	/** Romain comes to photograph, so the page tells how a shoot goes. */
 	isShoot: boolean;
 	/** One in colour, then one in black and white. */
@@ -15,7 +19,7 @@ export interface Service {
 export const SERVICES: Service[] = [
 	{
 		slug: 'portraits', audience: 'you', isShoot: true,
-		title: m.service_portraits, text: m.service_portraits_text, photos: ['parc', 'a-trois-portrait']
+		title: m.service_portraits, text: m.service_portraits_text, intro: m.service_portraits_intro, photos: ['parc', 'a-trois-portrait']
 	},
 	{
 		slug: 'parties', audience: 'you', isShoot: true,
@@ -30,7 +34,7 @@ export const SERVICES: Service[] = [
 		title: m.service_commercial, text: m.service_commercial_text, photos: ['cuisine', 'chalet']
 	},
 	{
-		slug: 'events', audience: 'business', isShoot: true,
+		slug: 'events', audience: 'business', isShoot: true, hasPriceInList: true,
 		title: m.service_events, text: m.service_events_text, photos: ['kaya-112', 'kaya-125']
 	},
 	{

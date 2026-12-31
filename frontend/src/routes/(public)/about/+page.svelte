@@ -19,7 +19,7 @@
 		</div>
 		<div class="flex flex-col gap-6 self-center text-center md:pb-16 md:text-left">
 			<h1 class="display">{m.about_title()}</h1>
-			<p class="italic">{m.romain_moments()}</p>
+			<p class="italic">{m.about_moments()}</p>
 			<p class="italic">{m.romain_goal()}</p>
 			<p class="italic">{m.romain_way()}</p>
 		</div>
