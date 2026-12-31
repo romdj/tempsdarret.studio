@@ -193,8 +193,9 @@ plugins:
   # Rate limiting (global)
   - name: rate-limiting
     config:
-      minute: 100
-      hour: 1000
+      # The website's own server asks for stories and sign-ins on behalf of every
+      # visitor, from one address: this must hold them all
+      minute: 600
       policy: local
       fault_tolerant: true
       hide_client_headers: false

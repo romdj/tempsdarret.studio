@@ -78,7 +78,7 @@ All services accessible through Kong on port **8000**:
 
 1. **CORS**: Cross-origin requests from frontend (localhost:5173, tempsdarret.studio)
 2. **Correlation ID**: Adds `X-Request-ID` header for distributed tracing
-3. **Rate Limiting**: 100 req/min, 1000 req/hour per client (global limits)
+3. **Rate Limiting**: 600 req/min per address (global limit; the website's server counts as one address)
 4. **Request Size Limiting**: Max 100MB payload (for large photo uploads)
 5. **Response Transformer**: Remove unnecessary headers (X-Powered-By, Server)
 

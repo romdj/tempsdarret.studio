@@ -115,7 +115,7 @@ All services are accessible through Kong on port **8000**:
 ### Global Plugins
 
 - **CORS**: Cross-origin resource sharing for frontend
-- **Rate Limiting**: 100 requests/minute, 1000 requests/hour per client
+- **Rate Limiting**: 600 requests/minute per address (the website's server counts as one)
 - **Request ID**: Adds `X-Request-ID` header for distributed tracing
 - **Request Size Limiting**: Max 100MB payload
 - **Response Transformer**: Removes unnecessary headers
