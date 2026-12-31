@@ -108,6 +108,7 @@ export class MagicLinkService {
       id: sessionId,
       email: clientEmail,
       device: device.slice(0, 300),
+      shootIds,
       signedInAt,
       expiresAt: new Date(signedInAt.getTime() + session.expiresIn * 1000)
     });

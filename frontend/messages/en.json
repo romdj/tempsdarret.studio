@@ -61,6 +61,7 @@
 	"save": "Save",
 	"saved": "Changes saved.",
 	"invalid_fields": "Some fields are not valid.",
+	"client_change_confirm": "Replace {previous} with {next}? The previous address and all guests lose access to this shoot at once. The new address is emailed a link.",
 	"edit_details": "Edit details",
 	"shoot_not_found": "This shoot does not exist or was deleted.",
 	"tab_images": "Images",

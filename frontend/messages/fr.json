@@ -61,6 +61,7 @@
 	"save": "Enregistrer",
 	"saved": "Modifications enregistrées.",
 	"invalid_fields": "Certains champs ne sont pas valides.",
+	"client_change_confirm": "Remplacer {previous} par {next} ? L’ancienne adresse et les invités perdent aussitôt l’accès à cette séance. La nouvelle adresse reçoit un lien par e-mail.",
 	"edit_details": "Modifier les informations",
 	"shoot_not_found": "Cette séance n’existe pas ou a été supprimée.",
 	"tab_images": "Images",

@@ -42,12 +42,10 @@
 		<input required maxlength="100" bind:value={title} aria-describedby="title-hint" class="input" />
 		<small id="title-hint">{m.field_title_hint()}</small>
 	</label>
-	{#if !shoot}
-		<label class="field">
-			<span>{m.field_client()}</span>
-			<input type="email" required bind:value={clientEmail} class="input" />
-		</label>
-	{/if}
+	<label class="field">
+		<span>{m.field_client()}</span>
+		<input type="email" required bind:value={clientEmail} class="input" />
+	</label>
 	<label class="field">
 		<span>{m.field_date()}</span>
 		<input type="date" required={Boolean(shoot?.scheduledDate)} bind:value={scheduledDate} class="input" />

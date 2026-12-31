@@ -86,6 +86,10 @@ model UpdateShootRequest {
   @minLength(1)
   @maxLength(100)
   title?: string;
+
+  @doc("Client email address. Changing it withdraws access from the previous address and invites the new one")
+  @format("email")
+  clientEmail?: string;
   
   @doc("Scheduled shoot date (ISO 8601)")
   scheduledDate?: utcDateTime;

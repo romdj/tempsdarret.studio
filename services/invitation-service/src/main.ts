@@ -6,6 +6,7 @@ import {
   InvitationService,
   userCreatedEventSchema,
   userVerifiedEventSchema,
+  clientChangedEventSchema,
   shootCreatedEventSchema,
   shootDeletedEventSchema,
   shootDeliveredEventSchema
@@ -48,6 +49,9 @@ export async function startService(): Promise<{ stop: () => Promise<void> }> {
     },
     'shoot.delivered': async (event) => {
       await invitationService.handleShootDeliveredEvent(shootDeliveredEventSchema.parse(event));
+    },
+    'shoot.client-changed': async (event) => {
+      await invitationService.handleClientChangedEvent(clientChangedEventSchema.parse(event));
     },
     'shoot.deleted': async (event) => {
       await invitationService.handleShootDeletedEvent(shootDeletedEventSchema.parse(event));

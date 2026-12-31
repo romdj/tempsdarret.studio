@@ -1,6 +1,7 @@
 import { FastifyInstance } from 'fastify';
-import { SESSION_TOPIC, sessionEventHandlers, sessionOf } from '@tempsdarret/shared/auth';
-import { findSession, listSessions, removeSession } from '../persistence/sessions';
+import { sessionOf } from '@tempsdarret/shared/auth';
+import { findSession, listSessions } from '../persistence/sessions';
+import { endSession } from '../services/end-session';
 import { EventPublisher } from '../shared/messaging/event-publisher';
 
 /**
@@ -17,7 +18,7 @@ export function registerSessionRoutes(fastify: FastifyInstance, eventPublisher: 
     const devices = await listSessions(owner);
     return {
       success: true,
-      data: devices.map((device) => ({ ...device, isCurrent: device.id === session.id }))
+      data: devices.map(({ shootIds: _internal, ...device }) => ({ ...device, isCurrent: device.id === session.id }))
     };
   });
 
@@ -27,17 +28,7 @@ export function registerSessionRoutes(fastify: FastifyInstance, eventPublisher: 
     if (!device || (session.role !== 'photographer' && device.email !== session.email)) {
       return reply.status(404).send({ success: false, error: 'Device not found' });
     }
-    const event = {
-      eventType: 'session.ended',
-      sessionId: device.id,
-      expiresAt: device.expiresAt.toISOString(),
-      timestamp: new Date().toISOString()
-    };
-    await eventPublisher.publish(SESSION_TOPIC, event, device.id);
-    // Here at once, in the other services when the event arrives
-    await sessionEventHandlers['session.ended'](event);
-    // Last, so a device is listed until it is really signed out
-    await removeSession(device.id);
+    await endSession(device, eventPublisher);
     return reply.status(204).send();
   });
 }

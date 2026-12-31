@@ -152,4 +152,77 @@ describe('Guests of a client', () => {
     });
     expect(published.map((event) => event['clientEmail'])).toEqual([EMMA, AUNT]);
   });
+
+  describe('when the photographer corrects the client address', () => {
+    const RIGHT = 'emma.b@example.com';
+    const correct = async (isDelivered = false): Promise<void> => invitations.handleClientChangedEvent({
+      shootId: 'shoot-1', title: 'Emma & Louis', language: 'fr',
+      clientEmail: RIGHT, previousEmail: EMMA, isDelivered, totalPhotos: 2
+    });
+    const openLink = async (link: unknown): Promise<LightMyRequestResponse> =>
+      app.inject({ url: `/magic-link/${String(link).split('/').pop()}` });
+    const newLinkFor = async (email: string): Promise<LightMyRequestResponse> => {
+      await app.inject({ method: 'POST', url: '/magic-link', payload: { email } });
+      return openLatestLink();
+    };
+
+    it('withdraws the previous address everywhere, with its guests and unused links', async () => {
+      await inviteClient(EMMA, 'shoot-1');
+      const used = published.at(-1)?.['magicLinkUrl'];
+      const { accessToken } = (await openLink(used)).json().data;
+      await inviteClient(EMMA, 'shoot-1');
+      const unused = published.at(-1)?.['magicLinkUrl'];
+      await inviteAunt();
+      published.length = 0;
+
+      await correct();
+
+      expect((await openLink(unused)).statusCode).toBe(401);
+      const headers = { authorization: `Bearer ${accessToken}` };
+      expect((await app.inject({ url: '/invitations/guests?shootId=shoot-1', headers })).statusCode).toBe(401);
+      expect(published.map((event) => event['eventType'])).toEqual(
+        ['guest.removed', 'session.ended', 'invitation.created']
+      );
+      expect((await openLatestLink()).json().data).toMatchObject({ clientEmail: RIGHT, shootIds: ['shoot-1'] });
+
+      // Asking for a link, an old page or a late event does not let them back in
+      published.length = 0;
+      await app.inject({ method: 'POST', url: '/magic-link', payload: { email: EMMA } });
+      const res = await app.inject({
+        method: 'POST', url: '/invitations', headers: await authHeaders(),
+        payload: { shootId: 'shoot-1', clientEmail: EMMA }
+      });
+      expect(res.statusCode).toBe(404);
+      await inviteClient(EMMA, 'shoot-1');
+      expect(published).toEqual([]);
+    });
+
+    it('keeps their other shoot, and devices that never opened this one', async () => {
+      for (const name of ['invitations', 'magiclinks']) {
+        await mongoose.connection.collection(name).deleteMany({});
+      }
+      await inviteClient(EMMA, 'shoot-2');
+      const { accessToken } = (await openLatestLink()).json().data;
+      await inviteClient(EMMA, 'shoot-1');
+      await correct();
+      const headers = { authorization: `Bearer ${accessToken}` };
+      expect((await app.inject({ url: '/invitations/guests?shootId=shoot-2', headers })).statusCode).toBe(200);
+      expect((await newLinkFor(EMMA)).json().data.shootIds).toEqual(['shoot-2']);
+    });
+
+    it('sends the new address straight to the photos once delivered', async () => {
+      await correct(true);
+      expect(published.at(-1)).toMatchObject({ eventType: 'gallery.ready', clientEmail: RIGHT, totalPhotoCount: 2 });
+      expect((await openLink(published.at(-1)?.['galleryUrl'])).json().data.shootIds).toEqual(['shoot-1']);
+    });
+  });
+
+  it('sends nothing about a shoot deleted before its delivery is read', async () => {
+    await invitations.handleShootDeletedEvent({ eventType: 'shoot.deleted', shootId: 'shoot-1' });
+    published.length = 0;
+    await invitations.handleShootDeliveredEvent({
+      eventType: 'shoot.delivered', shootId: 'shoot-1', clientEmail: EMMA, title: 'Emma & Louis', totalPhotos: 2
+    });
+    expect(published).toEqual([]);
+  });
 });

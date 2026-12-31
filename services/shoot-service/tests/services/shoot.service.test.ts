@@ -1,7 +1,5 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { ShootService } from '../../src/services/shoot.service';
-import { ShootRepository } from '../../src/persistence/shoot.repository';
-import { ShootCreatedPublisher } from '../../src/events/publishers/shoot-created.publisher';
 import { CreateShootRequest, ShootStatus } from '@tempsdarret/shared/schemas/shoot.schema';
 import { ZodError } from 'zod';
 
@@ -9,13 +7,10 @@ import { ZodError } from 'zod';
 const mockShootRepository = {
   create: vi.fn(),
   findById: vi.fn(),
-  updateById: vi.fn(),
+  update: vi.fn(),
+  pendingEvents: vi.fn().mockResolvedValue([]),
   findMany: vi.fn(),
   deleteById: vi.fn()
-};
-
-const mockShootCreatedPublisher = {
-  publish: vi.fn()
 };
 
 describe('ShootService', () => {
@@ -24,10 +19,8 @@ describe('ShootService', () => {
   beforeEach(() => {
     shootService = new ShootService(
       mockShootRepository as any,
-      mockShootCreatedPublisher as any,
-      { publish: vi.fn() } as any,
       { countByShoot: vi.fn() } as any,
-      { publish: vi.fn() } as any
+      { publish: vi.fn() }
     );
     vi.clearAllMocks();
   });
@@ -62,8 +55,10 @@ describe('ShootService', () => {
 
       const createdShoot = await shootService.createShoot(shootData);
 
-      expect(mockShootRepository.create).toHaveBeenCalledWith(shootData);
-      expect(mockShootCreatedPublisher.publish).toHaveBeenCalledWith(mockSavedShoot);
+      expect(mockShootRepository.create).toHaveBeenCalledWith(
+        expect.objectContaining(shootData),
+        expect.objectContaining({ eventType: 'shoot.created' })
+      );
       expect(createdShoot).toMatchObject({
         title: 'Wedding Photography',
         clientEmail: 'client@example.com',
@@ -137,11 +132,13 @@ describe('ShootService', () => {
         })
       };
 
-      mockShootRepository.updateById.mockResolvedValue(mockUpdatedShoot);
+      const previous = { id: mockUpdatedShoot.id, clientEmail: 'client@example.com', status: 'planned' };
+      mockShootRepository.findById.mockResolvedValue({ toJSON: () => previous });
+      mockShootRepository.update.mockResolvedValue(mockUpdatedShoot);
 
       const updatedShoot = await shootService.updateShoot('shoot_1234567890abcdef1234567890abcdef', updateData);
 
-      expect(mockShootRepository.updateById).toHaveBeenCalledWith('shoot_1234567890abcdef1234567890abcdef', updateData);
+      expect(mockShootRepository.update).toHaveBeenCalledWith(previous, updateData, []);
       expect(updatedShoot).toMatchObject({
         title: 'Updated Title',
         status: 'in_progress',

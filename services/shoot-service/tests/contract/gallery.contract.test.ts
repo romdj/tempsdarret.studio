@@ -1,10 +1,12 @@
-import { describe, it, expect, beforeAll, afterAll, beforeEach } from 'vitest';
+import { describe, it, expect, beforeAll, afterAll, beforeEach, vi } from 'vitest';
 import mongoose from 'mongoose';
 import type { FastifyInstance, LightMyRequestResponse } from 'fastify';
 import { authHeaders } from '@tempsdarret/shared/auth/testing';
 import { createServer } from '../../src/server';
 import { GalleryService, fileProcessedEventSchema } from '../../src/services/gallery.service';
 import { guestEventHandlers } from '../../src/persistence/guests';
+import { PendingEvents } from '../../src/events/pending-events';
+import { ShootRepository } from '../../src/persistence/shoot.repository';
 import { PhotoRepository } from '../../src/persistence/photo.repository';
 
 describe('Client gallery', () => {
@@ -202,5 +204,61 @@ describe('Client gallery', () => {
     expect(published[0]?.data).toMatchObject({
       shootId, title: 'Emma & Louis', clientEmail: 'emma@example.com', totalPhotos: 2
     });
+  });
+
+  it('announces a double click once', async () => {
+    const answers = await Promise.all([deliver(), deliver(), deliver()]);
+    expect(answers.map((res) => res.statusCode)).toEqual([200, 200, 200]);
+    const ids = new Set(published.map((event) => (event as { eventId?: string }).eventId));
+    expect(ids.size).toBe(1);
+  });
+
+  it('announces a delivery later when it was saved but could not be announced', async () => {
+    const log = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    publishError = new Error('stopped halfway');
+    expect((await deliver()).statusCode).toBe(200);
+    expect(published).toEqual([]);
+    publishError = undefined;
+    log.mockRestore();
+
+    // The service starts again
+    const stop = new PendingEvents(new ShootRepository(), {
+      publish: async (_topic, event) => { published.push(event); }
+    }).start();
+    await vi.waitFor(() => expect(published).toHaveLength(1));
+    await stop();
+    expect(published[0]).toMatchObject({ eventType: 'shoot.delivered', data: { shootId } });
+    const { data } = (await asStudio('GET', `/shoots/${shootId}`)).json();
+    expect(data).not.toHaveProperty('pendingEvents');
+    expect(await new ShootRepository().withPendingEvents()).toEqual([]);
+  });
+
+  it('announces a corrected client address, and that the gallery is open', async () => {
+    const correct = async (clientEmail: string): Promise<LightMyRequestResponse> =>
+      asStudio('PATCH', `/shoots/${shootId}`, { clientEmail });
+    expect((await correct('not an address')).statusCode).toBe(400);
+    expect((await correct('EMMA@example.com')).statusCode).toBe(200);
+    expect(published).toEqual([]);
+
+    expect((await correct('Emma.B@example.com')).json().data.clientEmail).toBe('emma.b@example.com');
+    expect(published).toMatchObject([{ eventType: 'shoot.client-changed', data: {
+      shootId, clientEmail: 'emma.b@example.com', previousEmail: 'emma@example.com', isDelivered: false
+    } }]);
+    await deliver();
+    expect(published[1]).toMatchObject({ eventType: 'shoot.delivered', data: { clientEmail: 'emma.b@example.com' } });
+    await correct('emma@example.com');
+    expect(published[2]).toMatchObject({ data: { isDelivered: true, totalPhotos: 2 } });
+  });
+
+  it('never opens the gallery for an address corrected at the same moment', async () => {
+    await Promise.all([deliver(), asStudio('PATCH', `/shoots/${shootId}`, { clientEmail: 'right@example.com' })]);
+    const types = published.map((event) => event.eventType);
+    const delivered = published.find((event) => event.eventType === 'shoot.delivered');
+    // Either the right client is told, or the wrong one loses access afterwards
+    if (delivered?.data?.['clientEmail'] !== 'right@example.com') {
+      expect(types.lastIndexOf('shoot.client-changed')).toBeGreaterThan(types.indexOf('shoot.delivered'));
+    }
+    expect((await asStudio('GET', `/shoots/${shootId}`)).json().data)
+      .toMatchObject({ status: 'delivered', clientEmail: 'right@example.com' });
   });
 });

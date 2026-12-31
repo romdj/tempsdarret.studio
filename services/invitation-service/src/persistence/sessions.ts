@@ -6,6 +6,8 @@ export interface DeviceSession {
   email: string;
   /** The browser's user agent, for the page to turn into "Safari on iPhone". */
   device: string;
+  /** The shoots it opens as their client. */
+  shootIds: string[];
   signedInAt: Date;
   expiresAt: Date;
 }
@@ -14,14 +16,15 @@ const SessionModel = model('DeviceSession', new Schema({
   _id: { type: String, required: true },
   email: { type: String, required: true, index: true },
   device: { type: String, default: '' },
+  shootIds: { type: [String], default: [] },
   signedInAt: { type: Date, required: true },
   expiresAt: { type: Date, required: true, index: { expireAfterSeconds: 0 } }
 }, { versionKey: false }));
 
 interface StoredSession extends Omit<DeviceSession, 'id'> { _id: string }
 
-const toSession = ({ _id, email, device, signedInAt, expiresAt }: StoredSession): DeviceSession =>
-  ({ id: _id, email, device, signedInAt, expiresAt });
+const toSession = ({ _id, email, device, shootIds, signedInAt, expiresAt }: StoredSession): DeviceSession =>
+  ({ id: _id, email, device, shootIds, signedInAt, expiresAt });
 
 export async function saveSession({ id, ...session }: DeviceSession): Promise<void> {
   await SessionModel.create({ _id: id, ...session });

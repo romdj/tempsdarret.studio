@@ -8,6 +8,9 @@ import { findShoot, forgetShoot, isDeleted, rememberShoot } from '../persistence
 import { InvitationRepository } from '../persistence/invitation.repository';
 import { MagicLinkRepository } from '../persistence/magic-link.repository';
 import { EventPublisher } from '../shared/messaging/event-publisher';
+import { listSessions } from '../persistence/sessions';
+import { endSession } from './end-session';
+import { GuestService } from './guest.service';
 import { MagicLinkMinter } from './magic-link-minter';
 import { z } from 'zod';
 
@@ -58,7 +61,8 @@ export const shootCreatedEventSchema = z.object({
   eventType: z.literal('shoot.created'),
   shootId: z.string().min(1),
   title: z.string().optional(),
-  language: z.string().optional()
+  language: z.string().optional(),
+  clientEmail: z.string().optional()
 });
 
 export const shootDeletedEventSchema = z.object({
@@ -74,6 +78,18 @@ export const shootDeliveredEventSchema = shootCreatedEventSchema.extend({
 });
 export type ShootDeliveredEvent = z.infer<typeof shootDeliveredEventSchema>;
 
+export const clientChangedEventSchema = z.object({
+  shootId: z.string().min(1),
+  title: z.string(),
+  language: z.string().optional(),
+  clientEmail: z.string(),
+  previousEmail: z.string(),
+  isDelivered: z.boolean(),
+  totalPhotos: z.number(),
+  scheduledDate: z.string().optional(),
+  location: z.string().optional()
+});
+
 type InvitationContext = Omit<EnrichedUserEvent, 'email' | 'shootId'>;
 
 // What the email calls a shoot whose title is unknown, in any language
@@ -81,6 +97,7 @@ const UNTITLED_SHOOT = 'Temps d’Arrêt';
 
 export class InvitationService {
   private readonly minter: MagicLinkMinter;
+  private readonly guests: GuestService;
 
   constructor(
     private readonly invitationRepository: InvitationRepository,
@@ -88,18 +105,57 @@ export class InvitationService {
     private readonly eventPublisher: EventPublisher
   ) {
     this.minter = new MagicLinkMinter(magicLinkRepository);
+    this.guests = new GuestService(invitationRepository, magicLinkRepository, eventPublisher);
   }
 
   // New client: create the invitation and publish invitation.created.
   // An account made outside a shoot (e.g. the photographer's) has nobody to invite.
   async handleUserCreatedEvent(event: UserCreatedEvent): Promise<Invitation | null> {
-    return event.shootId === undefined ? null : this.invite(event.email, event.shootId, event);
+    return event.shootId === undefined ? null : this.inviteClientOf(event.shootId, event);
   }
 
   // Existing client: same outcome — a fresh magic link and invitation.created —
   // so the notification flow is identical regardless of prior account state.
   async handleUserVerifiedEvent(event: UserVerifiedEvent): Promise<Invitation | null> {
-    return this.invite(event.email, event.shootId, event);
+    return this.inviteClientOf(event.shootId, event);
+  }
+
+  // The address may have been corrected while this event was on its way
+  private async inviteClientOf(shootId: string, event: EnrichedUserEvent): Promise<Invitation | null> {
+    const clientEmail = (await findShoot(shootId))?.clientEmail ?? event.email;
+    return clientEmail === event.email ? this.invite(event.email, shootId, event) : null;
+  }
+
+  /**
+   * The photographer corrected the address. Whoever has the previous one loses
+   * this shoot at once, and so do the guests they invited.
+   */
+  async handleClientChangedEvent(event: z.infer<typeof clientChangedEventSchema>): Promise<void> {
+    const { shootId, clientEmail, previousEmail, title, totalPhotos } = event;
+    if (await isDeleted(shootId)) {
+      return;
+    }
+    await rememberShoot(event);
+    for (const guest of await this.guests.list(shootId)) {
+      await this.guests.remove(guest);
+    }
+    await this.magicLinkRepository.deactivatePrevious(previousEmail, shootId);
+    // Before the sessions end, or the next sign-in would open the shoot again
+    await this.invitationRepository.deleteClient(shootId, previousEmail);
+    for (const session of await listSessions(previousEmail)) {
+      if (session.shootIds.includes(shootId)) {
+        await endSession(session, this.eventPublisher);
+      }
+    }
+
+    if (event.isDelivered) {
+      await this.invitationRepository.create({ shootId, clientEmail, shootTitle: title, status: 'pending' });
+      await this.announceGallery({ ...event, eventType: 'shoot.delivered', totalPhotos }, clientEmail);
+    } else {
+      await this.invite(clientEmail, shootId, {
+        shootTitle: title, language: event.language, eventDate: event.scheduledDate, eventLocation: event.location
+      });
+    }
   }
 
   async handleShootCreatedEvent(event: z.infer<typeof shootCreatedEventSchema>): Promise<void> {
@@ -115,6 +171,9 @@ export class InvitationService {
 
   // The photos are online: send a fresh link, the first one has likely expired.
   async handleShootDeliveredEvent(event: ShootDeliveredEvent): Promise<void> {
+    if (await isDeleted(event.shootId)) {
+      return;
+    }
     await rememberShoot(event);
     const guests = await this.invitationRepository.findByShoot(event.shootId, 'guest');
     for (const email of [event.clientEmail, ...guests.map((guest) => guest.clientEmail)]) {
@@ -140,7 +199,8 @@ export class InvitationService {
 
   async createInvitation(request: CreateInvitationRequest): Promise<Invitation | null> {
     const shoot = await findShoot(request.shootId);
-    if (!shoot) {
+    // A page opened before the address was corrected would let the previous one in again
+    if (!shoot || (shoot.clientEmail ?? request.clientEmail) !== request.clientEmail) {
       return null;
     }
     return this.invite(request.clientEmail, shoot.shootId, { shootTitle: shoot.title, language: shoot.language });

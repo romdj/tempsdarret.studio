@@ -15,6 +15,7 @@ export interface CreateShootDto {
 
 export interface UpdateShootDto {
   title?: string;
+  clientEmail?: string;
   scheduledDate?: string;
   location?: string;
   language?: 'fr' | 'en';

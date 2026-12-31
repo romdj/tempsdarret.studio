@@ -6,13 +6,10 @@ import { EventPublisherPort } from './shared/messaging';
 import { ShootService } from './services/shoot.service';
 import { ShootHandlers } from './handlers/shoot.handlers';
 import { ShootRepository } from './persistence/shoot.repository';
-import { ShootCreatedPublisher } from './events/publishers/shoot-created.publisher';
 import { registerShootRoutes } from './handlers/shoot.routes';
 import { GalleryHandlers, registerGalleryRoutes } from './handlers/gallery.handlers';
 import { GalleryService } from './services/gallery.service';
 import { PhotoRepository } from './persistence/photo.repository';
-import { ShootDeliveredPublisher } from './events/publishers/shoot-delivered.publisher';
-import { ShootDeletedPublisher } from './events/publishers/shoot-deleted.publisher';
 
 /**
  * A publisher that swallows events. Used when the server is built without a
@@ -53,13 +50,10 @@ export async function createServer(
 
   const eventPublisher = options.eventPublisher ?? new NoopEventPublisher();
   const photoRepository = new PhotoRepository();
-  const shootService = new ShootService(
-    new ShootRepository(),
-    new ShootCreatedPublisher(eventPublisher),
-    new ShootDeliveredPublisher(eventPublisher),
-    photoRepository,
-    new ShootDeletedPublisher(eventPublisher)
-  );
+  const shootService = new ShootService(new ShootRepository(), photoRepository, eventPublisher);
+  let stopPublishing: (() => Promise<void>) | undefined;
+  fastify.addHook('onReady', async () => { stopPublishing = shootService.startPublishing(); });
+  fastify.addHook('preClose', async () => { await stopPublishing?.(); });
 
   registerShootRoutes(fastify, new ShootHandlers(shootService));
   registerGalleryRoutes(

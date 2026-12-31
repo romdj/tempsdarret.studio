@@ -39,7 +39,7 @@ export const createShoot = async (
 	details: ShootDetails & { clientEmail: string; photographerId: string }
 ): Promise<Shoot> => data(request('/shoots', { method: 'POST', body: details }));
 
-export const updateShoot = async (id: string, body: Partial<ShootDetails>): Promise<Shoot> =>
+export const updateShoot = async (id: string, body: Partial<ShootDetails & { clientEmail: string }>): Promise<Shoot> =>
 	data(request(`/shoots/${encodeURIComponent(id)}`, { method: 'PATCH', body }));
 
 /** Opens the gallery and emails everyone who has access. */

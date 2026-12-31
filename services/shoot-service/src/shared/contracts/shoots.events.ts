@@ -52,6 +52,18 @@ export interface ShootDeliveredData {
   deliveredAt: string;
 }
 
+export interface ShootClientChangedData {
+  shootId: string;
+  title: string;
+  clientEmail: string;
+  previousEmail: string;
+  language: 'fr' | 'en';
+  isDelivered: boolean;
+  totalPhotos: number;
+  scheduledDate?: string;
+  location?: string;
+}
+
 export interface ShootDeletedData {
   shootId: string;
   deletedAt: string;
@@ -78,6 +90,11 @@ export interface ShootDeliveredPayload extends BaseEvent {
   data: ShootDeliveredData;
 }
 
+export interface ShootClientChangedPayload extends BaseEvent {
+  eventType: 'shoot.client-changed';
+  data: ShootClientChangedData;
+}
+
 export interface ShootDeletedPayload extends BaseEvent {
   eventType: 'shoot.deleted';
   data: ShootDeletedData;
@@ -89,6 +106,7 @@ export type ShootEvent =
   | ShootUpdatedPayload 
   | ShootCompletedPayload 
   | ShootDeliveredPayload
+  | ShootClientChangedPayload
   | ShootDeletedPayload;
 
 // Event type constants for type safety
@@ -97,6 +115,7 @@ export const SHOOT_EVENT_TYPES = {
   UPDATED: 'shoot.updated',
   COMPLETED: 'shoot.completed',
   DELIVERED: 'shoot.delivered',
+  CLIENT_CHANGED: 'shoot.client-changed',
   DELETED: 'shoot.deleted',
 } as const;
 

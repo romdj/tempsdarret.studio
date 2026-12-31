@@ -34,6 +34,8 @@ export const CreateShootRequestSchema = z.object({
 // Maps to TypeSpec UpdateShootRequest
 export const UpdateShootRequestSchema = z.object({
   title: z.string().min(1).max(100).optional(),
+  // Withdraws access from the previous address and invites the new one
+  clientEmail: EmailSchema.toLowerCase().optional(),
   scheduledDate: z.coerce.date().optional(),
   location: z.string().max(500).optional(),
   language: LanguageSchema.optional(),

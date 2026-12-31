@@ -1,9 +1,11 @@
 import { ShootRepository } from '../persistence/shoot.repository';
 import { PhotoRepository } from '../persistence/photo.repository';
-import { ShootCreatedPublisher } from '../events/publishers/shoot-created.publisher';
-import { ShootDeliveredPublisher } from '../events/publishers/shoot-delivered.publisher';
-import { ShootDeletedPublisher } from '../events/publishers/shoot-deleted.publisher';
+import { PendingEvents } from '../events/pending-events';
+import { shootClientChanged, shootCreated, shootDeleted, shootDelivered } from '../events/shoot-events';
 import { removeGuestsOf } from '../persistence/guests';
+import type { ShootEvent } from '../shared/contracts/shoots.events';
+import type { EventPublisherPort } from '../shared/messaging';
+import { generateShootId } from '../shared/utils/id';
 import {
   CreateShootRequestSchema,
   UpdateShootRequestSchema,
@@ -14,24 +16,34 @@ import {
   type Shoot
 } from '@tempsdarret/shared/schemas/shoot.schema';
 
+const MAX_ATTEMPTS = 5;
+
+const isOpen = ({ status }: Shoot): boolean => status === 'delivered' || status === 'archived';
+
 export class ShootService {
+  private readonly pendingEvents: PendingEvents;
+
   constructor(
     private readonly shootRepository: ShootRepository,
-    private readonly shootCreatedPublisher: ShootCreatedPublisher,
-    private readonly shootDeliveredPublisher: ShootDeliveredPublisher,
     private readonly photoRepository: PhotoRepository,
-    private readonly shootDeletedPublisher: ShootDeletedPublisher
-  ) {}
+    private readonly eventPublisher: EventPublisherPort
+  ) {
+    this.pendingEvents = new PendingEvents(shootRepository, eventPublisher);
+  }
+
+  /** Publishes what a crash or a failure left behind. Returns how to stop. */
+  startPublishing(): () => Promise<void> {
+    return this.pendingEvents.start();
+  }
 
   async createShoot(shootData: CreateShootRequest): Promise<Shoot> {
     // Validate input data
     const validatedData = CreateShootRequestSchema.parse(shootData);
 
-    // Save to database
-    const savedShoot = await this.shootRepository.create(validatedData);
-
-    // Publish event (this triggers the invitation flow)
-    await this.shootCreatedPublisher.publish(savedShoot);
+    // The event triggers the invitation, so it is saved with the shoot
+    const shoot = { id: generateShootId(), createdAt: new Date(), ...validatedData };
+    const savedShoot = await this.shootRepository.create(shoot, shootCreated({ ...shoot, status: 'planned' }));
+    await this.pendingEvents.publish(shoot.id);
 
     // Mongoose 8.24's .toJSON() typing no longer structurally overlaps our
     // schema-derived type closely enough for a direct `as` cast (typings-only
@@ -49,19 +61,36 @@ export class ShootService {
     // Validate update data
     const validatedData = UpdateShootRequestSchema.parse(updateData);
 
-    const previous = await this.shootRepository.findById(shootId);
-    const updatedShoot = await this.shootRepository.updateById(shootId, validatedData);
-    if (!updatedShoot) {
-      return null;
+    // Changed meanwhile, for example by a double click? Then look again
+    for (let attempt = 0; attempt < MAX_ATTEMPTS; attempt++) {
+      const previous = await this.getShoot(shootId);
+      if (!previous) {
+        return null;
+      }
+      const events = await this.announcements(previous, validatedData);
+      const updated = await this.shootRepository.update(previous, validatedData, events);
+      if (updated) {
+        await this.pendingEvents.publish(shootId);
+        return updated.toJSON() as unknown as Shoot;
+      }
     }
+    throw new Error(`Shoot ${shootId} keeps changing`);
+  }
 
-    const shoot = updatedShoot.toJSON() as unknown as Shoot;
+  /** Who has to be emailed, or lose access, because of a change. */
+  private async announcements(previous: Shoot, changes: UpdateShootRequest): Promise<ShootEvent[]> {
+    const shoot = { ...previous, ...changes };
+    const isNewClient = shoot.clientEmail !== previous.clientEmail;
     // Only the change to delivered opens the gallery and emails the client
-    if (shoot.status === 'delivered' && previous?.status !== 'delivered') {
-      const totalPhotos = await this.photoRepository.countByShoot(shootId);
-      await this.shootDeliveredPublisher.publish(shoot, totalPhotos);
+    const isDelivery = shoot.status === 'delivered' && previous.status !== 'delivered';
+    if (!isNewClient && !isDelivery) {
+      return [];
     }
-    return shoot;
+    const totalPhotos = await this.photoRepository.countByShoot(shoot.id);
+    return [
+      ...(isNewClient ? [shootClientChanged(shoot, previous.clientEmail, isOpen(previous), totalPhotos)] : []),
+      ...(isDelivery ? [shootDelivered(shoot, totalPhotos)] : [])
+    ];
   }
 
   async listShoots(query: ShootQuery, onlyIds?: string[]): Promise<{
@@ -91,7 +120,7 @@ export class ShootService {
       return false;
     }
     // The shoot itself goes last, so after a failure it is listed and can be deleted again
-    await this.shootDeletedPublisher.publish(shootId);
+    await this.eventPublisher.publish('shoots', shootDeleted(shootId), shootId);
     await this.photoRepository.removeByShoot(shootId);
     await removeGuestsOf(shootId);
     return await this.shootRepository.deleteById(shootId);

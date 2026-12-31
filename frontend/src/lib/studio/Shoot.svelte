@@ -50,8 +50,13 @@
 		await invalidateAll();
 		isDelivering = false;
 	};
-	const save = async ({ clientEmail: _fixed, ...details }: ShootDetails & { clientEmail: string }): Promise<void> => {
+	const save = async (details: ShootDetails & { clientEmail: string }): Promise<void> => {
 		message = '';
+		const previous = shoot.clientEmail ?? '';
+		const next = details.clientEmail.toLowerCase();
+		if (next !== previous && !confirm(m.client_change_confirm({ previous, next }))) {
+			return;
+		}
 		await updateShoot(shoot.id, details);
 		await invalidateAll();
 		message = m.saved();

@@ -58,6 +58,8 @@ linking to `${APP_BASE_URL}/galleries/<shootId>?zip=<archiveId>`. Both IDs are U
 The gallery uses the `zip` query parameter to offer the download. The link contains no sign-in
 token. Use the existing 90-day session or offer a new sign-in link if the session has expired.
 
+Deleting a photo also deletes the finished ZIPs that hold it. One still being made starts again without it.
+
 A ZIP expires seven days after completion by default. To resume, send `Range: bytes=<offset>-`
 and the original `ETag` in `If-Range`. Append a `206` response or replace the partial file on `200`.
 After failure or expiry, POST again for a new ZIP. For `NO_SPACE`, ask the studio to free disk space first.
@@ -108,6 +110,14 @@ absent), and `GET /files/:photoId/download` with `resolution=thumb|medium|high`.
 This includes web versions of RAW photos. Guests cannot get originals or ZIPs
 or choose favourites. The same person can be the client of one shoot and a guest
 of another.
+
+## Correcting the client's address (studio)
+
+`PATCH /shoots/:id` with a new `clientEmail` takes the shoot away from the
+previous address: its invitation, unused links and signed-in devices that could
+open it, and every guest. The new address is invited, or sent straight to the
+photos when they are delivered. The previous client keeps their other shoots.
+The other services learn of it through `shoot.client-changed`.
 
 ## Deleting a shoot (studio)
 
