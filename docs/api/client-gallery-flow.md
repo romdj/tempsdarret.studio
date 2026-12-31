@@ -3,7 +3,7 @@
 The main path through the backend, for anyone building a page on it. Every
 address goes through the gateway: `http://localhost:8000/api/v1` + the path below.
 The whole path is tested in
-`services/common/tests/e2e-inprocess/02-shoot-to-gallery.e2e.test.ts`.
+`services/common/tests/e2e-inprocess/01-main-path.e2e.test.ts`.
 
 ## Signing in (ADR-003)
 

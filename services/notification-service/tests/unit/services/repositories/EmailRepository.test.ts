@@ -457,33 +457,6 @@ describe('EmailRepository', () => {
     });
   });
 
-  describe('getStats', () => {
-    it('should return email statistics', async () => {
-      const stats = await emailRepository.getStats();
-      
-      expect(stats).toEqual({
-        provider: 'resend',
-        configured: true,
-        defaultFrom: 'noreply@tempsdarret.com',
-      });
-    });
-
-    // Quarantined: getStats()'s try/catch has no fallible operation inside it
-    // today (it just builds a static object), so the catch branch is
-    // unreachable. The only way to "trigger" it is to mock getStats itself,
-    // which mocks the SUT rather than a collaborator (not real behavior).
-    // See BACKLOG: wire getStats to a real fallible call (e.g. a Resend
-    // domains/config check) or drop the dead try/catch, then re-enable.
-    it.skip('should handle errors in stats retrieval', async () => {
-      vi.spyOn(emailRepository, 'getStats').mockRejectedValueOnce(new Error('Test error'));
-
-      const stats = await emailRepository.getStats();
-
-      expect(stats.configured).toBe(false);
-      expect(stats.error).toBe('Test error');
-    });
-  });
-
   describe('error handling', () => {
     it('should handle rate limiting errors as retryable', async () => {
       mockResend.emails.send.mockRejectedValueOnce({ status: 429 });

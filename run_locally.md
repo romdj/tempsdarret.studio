@@ -260,7 +260,7 @@ npm run dev:backend      # Start only backend services
 # Testing
 npm run test:all         # Run all tests
 npm run test:unit        # Unit tests only
-npm run test:e2e         # End-to-end tests
+pnpm --filter @tempsdarret/e2e-tests test   # End-to-end tests, see services/common/tests/README.md
 
 # Building
 npm run build:all        # Build all services
@@ -330,8 +330,8 @@ npm run test:all
 cd services/notification-service && npm test
 cd services/file-service && npm test
 
-# End-to-end testing
-npm run test:e2e
+# End-to-end testing, see services/common/tests/README.md
+pnpm --filter @tempsdarret/e2e-tests test
 
 # Performance testing
 cd services/notification-service && npm run test:performance

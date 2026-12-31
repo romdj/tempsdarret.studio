@@ -5,20 +5,13 @@
   "description": "End-to-end tests for Temps D'arrêt Studio microservices - mirrors sequence diagrams",
   "type": "module",
   "scripts": {
-    "test": "vitest",
-    "test:e2e": "vitest run e2e/",
-    "test:e2e:inprocess": "vitest run --config vitest.inprocess.config.ts",
-    "test:sequence": "vitest run e2e/ --reporter=verbose",
-    "test:watch": "vitest watch e2e/",
-    "setup": "docker-compose -f docker-compose.test.yml up -d",
-    "teardown": "docker-compose -f docker-compose.test.yml down -v"
+    "test": "vitest run --config vitest.inprocess.config.ts",
+    "test:e2e:inprocess": "vitest run --config vitest.inprocess.config.ts"
   },
   "dependencies": {
-    "axios": "^1.20.0",
     "kafkajs": "^2.2.4",
     "mongodb": "^6.21.0",
-    "mongoose": "^8.24.4",
-    "testcontainers": "^10.28.0"
+    "mongoose": "^8.24.4"
   },
   "devDependencies": {
     "@types/node": "^20.19.43",

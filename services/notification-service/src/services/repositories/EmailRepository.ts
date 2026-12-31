@@ -293,24 +293,4 @@ export class EmailRepository extends BaseNotificationRepository {
       return false;
     }
   }
-
-  // Get email statistics
-  async getStats(): Promise<Record<string, unknown>> {
-    try {
-      // Note: This would require additional Resend API endpoints for analytics
-      // For now, return basic info
-      return {
-        provider: 'resend',
-        configured: true,
-        defaultFrom: this.config.defaultFromEmail,
-      };
-    } catch (error) {
-      console.error('Failed to get email stats:', error);
-      return {
-        provider: 'resend',
-        configured: false,
-        error: error instanceof Error ? error.message : 'Unknown error',
-      };
-    }
-  }
 }
