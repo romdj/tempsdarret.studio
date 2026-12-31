@@ -11,8 +11,8 @@ const MONGO_URI = process.env.E2E_MONGO_URI ??
   'mongodb://admin:admin_password@localhost:27017/tempsdarret-e2e?authSource=admin';
 const KAFKA_BROKERS = process.env.E2E_KAFKA_BROKERS ?? 'localhost:9093';
 const TOPICS = ['shoots', 'users', 'files', 'invitations', 'notifications', 'magic-links', 'portfolio', 'archives', 'sessions', 'galleries', 'portfolios'];
-const SERVICES_DIR = path.resolve(__dirname, '../../..');
-const PORTS = { user: 4102, invitation: 4103, portfolio: 4104, shoot: 4105, file: 4106, notification: 4107 };
+export const SERVICES_DIR = path.resolve(__dirname, '../../..');
+export const PORTS = { user: 4102, invitation: 4103, portfolio: 4104, shoot: 4105, file: 4106, notification: 4107 };
 const ALL = Object.keys(PORTS) as Service[];
 
 export const APP_BASE_URL = 'https://gallery.example.com';
@@ -134,6 +134,11 @@ export class Stack {
   emailsTo(to: string, eventType: string): Json[] {
     return this.events.filter((event) => event.eventType === eventType &&
       (event.clientEmail ?? event.guestEmail ?? event.email) === to);
+  }
+
+  /** Waits for the event behind an email and returns the address its link opens. */
+  async emailedPath(eventType: string, field: string, to: string): Promise<string> {
+    return `/auth/magic-link/${await this.emailedToken(eventType, field, to)}`;
   }
 
   /** Waits for the event behind an email and returns the token in its link. */
