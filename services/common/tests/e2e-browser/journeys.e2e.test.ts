@@ -176,6 +176,19 @@ describe('Journeys on the website', () => {
     await visitor.context().close();
   });
 
+  it('fits the studio pages on a phone', async () => {
+    const phone = await website.device({
+      viewport: { width: 375, height: 700 }, isMobile: true, hasTouch: true, storageState: await studio.context().storageState()
+    });
+    const shoot = new URL(shootUrl).pathname;
+    for (const address of ['/fr/dashboard', '/fr/shoots', '/fr/shoots/new', shoot, `${shoot}?tab=access`, `${shoot}?tab=activity`, '/fr/clients', '/fr/portfolio-editor']) {
+      await phone.goto(address);
+      await see(phone.getByRole('heading', { level: 1 })).toBeVisible();
+      expect(await phone.evaluate(() => document.documentElement.scrollWidth), address).toBe(375);
+    }
+    await phone.context().close();
+  });
+
   it('sends a visitor’s message to the studio', async () => {
     const visitor = await website.device();
     await visitor.goto('/fr/contact');

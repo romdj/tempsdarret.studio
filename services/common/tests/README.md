@@ -1,7 +1,8 @@
 # End-to-end tests
 
 They start all six services, each with its own `npm start` and database, on a real
-Kafka and MongoDB. Emails are not sent: links are read from the events behind them.
+Kafka and MongoDB. No email leaves the machine: links are read from
+the events behind them, and `03-emails` sends to a stand-in for Resend, the provider.
 The `e2e-inprocess` files use only the services' HTTP API. `e2e-browser` adds the
 built website, the real gateway settings and a Chromium browser.
 
@@ -9,6 +10,7 @@ built website, the real gateway settings and a Chromium browser.
 |---|---|
 | `e2e-inprocess/01-main-path` | a shoot from its creation to its deletion: client, guest, visitor and photographer |
 | `e2e-inprocess/02-when-things-go-wrong` | power cuts, a long stop, a double click, a mistyped address |
+| `e2e-inprocess/03-emails` | the emails as the provider receives them, an outage, a refusal and a second try |
 | `e2e-browser/journeys` | what the photographer, a client on a phone, a guest and a visitor do on the website |
 
 `support/stack.ts` starts, stops and restarts the services; `support/website.ts` does
@@ -23,7 +25,7 @@ pnpm --filter @tempsdarret/shared build
 cd services/common/tests && pnpm test
 ```
 
-It takes about four minutes: Kafka waits 30 seconds before it replaces a service
+It takes about five minutes: Kafka waits 30 seconds before it replaces a service
 that was cut off. Stop any other running copy of the services first, since they
 would take part of the events. Set `E2E_MONGO_URI` and `E2E_KAFKA_BROKERS` to use
 other servers.

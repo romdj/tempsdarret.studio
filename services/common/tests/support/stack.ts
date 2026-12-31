@@ -40,6 +40,9 @@ export class Stack {
   private readonly admin: Admin = this.kafka.admin();
   private collector?: Consumer;
 
+  /** @param settings more environment variables for the services */
+  constructor(private readonly settings: Record<string, string> = {}) {}
+
   async start(): Promise<void> {
     this.storage = await mkdtemp(path.join(tmpdir(), 'e2e-storage-'));
     await this.admin.connect();
@@ -194,7 +197,8 @@ export class Stack {
         STORAGE_PATH: this.storage,
         JWT_SECRET: `e2e-${this.run}`,
         STUDIO_EMAILS: STUDIO,
-        RESEND_API_KEY: '' // email dry run
+        RESEND_API_KEY: '', // email dry run
+        ...this.settings
       }
     });
     const keep = (chunk: Buffer): void => { this.logs[service] = (this.logs[service] ?? '') + chunk.toString(); };
